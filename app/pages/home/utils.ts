@@ -278,8 +278,7 @@ function updateConversationSummary(
 
 function updateConversationUnreadState(
     currentConversations: IDataConversationListItem[],
-    readState: IDataReadState,
-    activeConversationId?: null | number
+    readState: IDataReadState
 ): IDataConversationListItem[] {
   return currentConversations.map(conversation => {
     if (conversation.id !== readState.conversation_id) {
@@ -290,12 +289,17 @@ function updateConversationUnreadState(
       return conversation;
     }
 
+    const lastMessageId = readState.last_message_id ?? conversation.last_message_id;
+
+    const hasCurrentPreview = conversation.last_message?.id === lastMessageId;
+
     return {
       ...conversation,
-      last_message_id: readState.last_message_id ?? conversation.last_message_id,
-      last_message: readState.last_message_id === 0 ? undefined : conversation.last_message,
+      last_message_id: lastMessageId,
+      last_message: hasCurrentPreview ? conversation.last_message : undefined,
+      last_message_at: hasCurrentPreview ? conversation.last_message_at : undefined,
       last_read_message_id: readState.last_read_message_id ?? conversation.last_read_message_id,
-      unread_count: conversation.id === activeConversationId ? 0 : readState.unread_count ?? conversation.unread_count,
+      unread_count: readState.unread_count ?? conversation.unread_count,
       unread_revision: readState.revision ?? conversation.unread_revision
     };
   });

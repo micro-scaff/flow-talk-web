@@ -194,6 +194,17 @@ function MessagePanel({
         loading={state.searching}
         messages={textSearchResults} />
 
+      {state.messageFocusId !== null && (
+        <Button
+          className="self-center"
+          type="text"
+          onClick={() => {
+            void actions.handleReturnToLatest();
+          }}>
+          返回最新消息
+        </Button>
+      )}
+
       <div
         className={`flow-chat-scroll ${hasActiveConversation ? "" : "is-welcome"}`}
         ref={chatScrollRef}>
@@ -267,7 +278,7 @@ function MessagePanel({
         </Spin>
       </div>
 
-      {hasActiveConversation && (
+      {hasActiveConversation && state.messageFocusId === null && (
         <MessageComposer
           inputRef={messageInputRef}
           viewModel={viewModel}

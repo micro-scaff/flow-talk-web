@@ -98,6 +98,7 @@ export interface IHomeWorkbenchActions {
   handleOpenSearchResult: (message: IDataMessage) => void;
   handleRefresh: () => Promise<void>;
   handleRecallMessage: (message: IDataMessage) => Promise<void>;
+  handleReturnToLatest: () => Promise<void>;
   handleRemoveMember: (userId: number) => Promise<void>;
   handleSearch: (loadMore?: boolean) => Promise<void>;
   handleSelectConversation: (conversationId: number) => Promise<void>;

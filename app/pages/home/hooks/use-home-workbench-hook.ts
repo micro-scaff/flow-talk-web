@@ -149,7 +149,30 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   const activeConversationRequestRef = useRef(0);
 
   // UI 当前选择与异步请求的目标独立记录。回包必须验证归属，避免串入新会话。
+  // 撤回与投递可能走不同的 Redis 频道。记录近期失效 ID，防止迟到的投递或回包恢复正文。
+  const unavailableMessageIdsRef = useRef(new Set<number>());
+
+  const rememberUnavailableMessages = useCallback((ids: number[]): void => {
+    const unavailable = unavailableMessageIdsRef.current;
+
+    for (const id of ids) {
+      unavailable.delete(id);
+      unavailable.add(id);
+    }
+
+    while (unavailable.size > 1000) {
+      const oldest = unavailable.values().next().value;
+
+      if (oldest !== undefined) {
+        unavailable.delete(oldest);
+      }
+    }
+  }, []);
+
   const selectedConversationRef = useRef<number | null>(null);
+
+  // 搜索定位只展示历史窗口。该窗口有意省略之后的消息，不能写进连续时间线缓存。
+  const historyConversationRef = useRef<number | null>(null);
 
   const conversationListRequestRef = useRef(0);
 
@@ -487,23 +510,30 @@ id: number; } | null>(null);
         message_type: pendingMessage.messageType || "text"
       });
 
+      const confirmed = unavailableMessageIdsRef.current.has(response.id) ? {
+        ...response,
+        status: "recalled"
+      } : response;
+
       const cached = conversationCacheRef.current.get(pendingMessage.conversationId);
 
       if (cached) {
         writeConversationCache(pendingMessage.conversationId, {
-          messages: mergeMessage(cached.messages, response)
+          messages: mergeMessage(cached.messages, confirmed)
         });
       }
 
       if (selectedConversationRef.current === pendingMessage.conversationId) {
         setMessages(currentMessages => {
-          return mergeMessage(currentMessages, response);
+          return mergeMessage(currentMessages, confirmed);
         });
       }
 
       setConversations(currentConversations => {
-        return updateConversationSummary(currentConversations, response, {
-          activeConversationId,
+        return updateConversationSummary(currentConversations, confirmed, {
+          activeConversationId: document.visibilityState === "visible" && historyConversationRef.current !== selectedConversationRef.current
+            ? selectedConversationRef.current
+            : null,
           currentUserId: currentUser?.id
         });
       });
@@ -527,7 +557,6 @@ id: number; } | null>(null);
       setSending(false);
     }
   }, [
-    activeConversationId,
     conversationCacheRef,
     currentUser?.id,
     reportError,
@@ -740,7 +769,7 @@ id: number; } | null>(null);
 
     activeConversationRequestRef.current = requestSequence;
 
-    const hasCachedConversation = applyConversationCache(conversationId);
+    const hasCachedConversation = !target && applyConversationCache(conversationId);
 
     const pendingConversationSummary = conversationsRef.current.find(conversation => {
       return conversation.id === conversationId;
@@ -772,7 +801,9 @@ id: number; } | null>(null);
         return false;
       }
 
-      const unavailable = new Set(messagePage.unavailable_ids);
+      rememberUnavailableMessages(messagePage.unavailable_ids ?? []);
+
+      const unavailable = unavailableMessageIdsRef.current;
 
       const validatedCachedIds = new Set(knownCacheIds);
 
@@ -782,14 +813,18 @@ id: number; } | null>(null);
 
       const cached = conversationCacheRef.current.get(conversationId);
 
-      const oldest = messagePage.next_before_id || latestPage.at(0)?.id || 0;
+      const oldest = latestPage.at(0)?.id ?? 0;
+
+      // 断线超过一页时，新旧两段可能不相邻。只有页首与已有历史重叠时才复用旧页，
+      // 否则从新页首翻页，保证中间漏收的消息仍能读到。
+      const canKeepEarlier = oldest > 0 && validatedCachedIds.has(oldest);
 
       // 保留已加载的更早历史、等待确认的消息，以及本次请求发出后收到的实时消息。
       // 权威页面覆盖自身区间，因此该区间内已撤回的消息会消失。
       const covered = mergeMessagePage(
           (cached?.messages ?? []).filter(item => {
-            return item.id <= 0 || (oldest > 0 && item.id < oldest && validatedCachedIds.has(item.id) && !unavailable.has(item.id)) ||
-            (item.id > startingMessageId && item.id > (latestPage.at(-1)?.id ?? 0) && item.status === "normal");
+            return item.id <= 0 || (canKeepEarlier && item.id < oldest && validatedCachedIds.has(item.id) && !unavailable.has(item.id)) ||
+            (item.id > startingMessageId && item.id > (latestPage.at(-1)?.id ?? 0) && item.status === "normal" && !unavailable.has(item.id));
           }),
           latestPage
       ).filter(item => {
@@ -810,21 +845,28 @@ id: number; } | null>(null);
         ...detail
       };
 
-      const hasEarlierPage = !target && startingCachedMessages.length <= 1000 && Boolean(cached?.nextBeforeMessageId && cached.nextBeforeMessageId < oldest);
+      const hasEarlierPage = canKeepEarlier && startingCachedMessages.length <= 1000 &&
+        Boolean(cached?.nextBeforeMessageId && cached.nextBeforeMessageId < oldest);
 
-      const hasMore = startingCachedMessages.length > 1000 || (hasEarlierPage ? cached?.hasMoreMessages ?? false : messagePage.has_more);
+      const hasMore = target || !canKeepEarlier
+        ? messagePage.has_more
+        : startingCachedMessages.length > 1000 || (hasEarlierPage ? cached?.hasMoreMessages ?? false : messagePage.has_more);
 
       const nextBeforeMessageId = target ? oldest || null : covered.find(item => {
         return item.id > 0;
       })?.id ?? null;
 
-      writeConversationCache(conversationId, {
-        conversation: nextConversation,
-        hasMoreMessages: hasMore,
-        isLoaded: true,
-        messages: nextMessages,
-        nextBeforeMessageId
-      });
+      historyConversationRef.current = target ? conversationId : null;
+
+      if (!target) {
+        writeConversationCache(conversationId, {
+          conversation: nextConversation,
+          hasMoreMessages: hasMore,
+          isLoaded: true,
+          messages: nextMessages,
+          nextBeforeMessageId
+        });
+      }
 
       setActiveConversation(nextConversation);
       setMessages(nextMessages);
@@ -849,7 +891,7 @@ id: number; } | null>(null);
         }).
             then(readState => {
               setConversations(currentConversations => {
-                return updateConversationUnreadState(currentConversations, readState, conversationId);
+                return updateConversationUnreadState(currentConversations, readState);
               });
             }).
             catch(error => {
@@ -873,6 +915,8 @@ code?: number; })?.response?.status ??
 
         if (status === 403 || status === 404) {
           conversationCacheRef.current.delete(conversationId);
+          historyConversationRef.current = null;
+          setMessageFocusId(null);
           setActiveConversation(null);
           setMessages([]);
           setHasMoreMessages(false);
@@ -892,6 +936,7 @@ code?: number; })?.response?.status ??
     applyConversationCache,
     conversationCacheRef,
     currentUser?.id,
+    rememberUnavailableMessages,
     reportError,
     writeConversationCache
   ]);
@@ -921,15 +966,9 @@ code?: number; })?.response?.status ??
       const nextBeforeMessageId = messagePage.next_before_id || null;
 
       setMessages(currentMessages => {
-        const nextMessages = mergeMessagePage(currentMessages, messagePage.items);
-
-        writeConversationCache(activeConversationId, {
-          hasMoreMessages: messagePage.has_more,
-          messages: nextMessages,
-          nextBeforeMessageId
-        });
-
-        return nextMessages;
+        return mergeMessagePage(currentMessages, messagePage.items.filter(item => {
+          return !unavailableMessageIdsRef.current.has(item.id);
+        }));
       });
       setHasMoreMessages(messagePage.has_more);
       nextBeforeMessageIdRef.current = nextBeforeMessageId;
@@ -942,11 +981,16 @@ code?: number; })?.response?.status ??
     activeConversationId,
     hasMoreMessages,
     loadingMoreMessages,
-    reportError,
-    writeConversationCache
+    reportError
   ]);
 
   const handleSelectConversation = useCallback(async (conversationId: number): Promise<void> => {
+    if (selectedConversationRef.current === conversationId && historyConversationRef.current === conversationId) {
+      await loadActiveConversation(conversationId);
+
+      return;
+    }
+
     if (selectedConversationRef.current !== conversationId) {
       setDraftText("");
       setMessageFocusId(null);
@@ -1024,8 +1068,21 @@ code?: number; })?.response?.status ??
     navigate
   ]);
 
+  const handleReturnToLatest = useCallback(async (): Promise<void> => {
+    const conversationId = selectedConversationRef.current;
+
+    if (conversationId) {
+      searchTargetRef.current = null;
+      await loadActiveConversation(conversationId);
+    }
+  }, [
+    loadActiveConversation
+  ]);
+
   const handleBackToContactList = useCallback((): void => {
     selectedConversationRef.current = null;
+    historyConversationRef.current = null;
+    setMessageFocusId(null);
     activeConversationRequestRef.current += 1;
     setConversationOpening(false);
     setContactListVisible(true);
@@ -1552,6 +1609,10 @@ code?: number; })?.response?.status ??
         message_id: messageItem.id
       });
 
+      rememberUnavailableMessages([
+        messageItem.id
+      ]);
+
       setMessages(currentMessages => {
         return currentMessages.filter(item => {
           return item.id !== messageItem.id;
@@ -1572,6 +1633,7 @@ code?: number; })?.response?.status ??
     currentUser?.id,
     loadConversations,
     message,
+    rememberUnavailableMessages,
     reportError
   ]);
 
@@ -1717,7 +1779,7 @@ code?: number; })?.response?.status ??
     const reconcileTask = (async (): Promise<void> => {
       try {
         const [
-          ,
+          refreshedConversations,
           userList
         ] = await Promise.all([
           loadConversations(),
@@ -1731,8 +1793,13 @@ code?: number; })?.response?.status ??
         applyUserList(userList, true);
         await loadPresence(userList);
 
-        if (activeConversationId && !isLoggingOutRef.current) {
-          await loadActiveConversation(activeConversationId);
+        const conversationId = selectedConversationRef.current;
+
+        if (conversationId && !isLoggingOutRef.current &&
+          (historyConversationRef.current !== conversationId || refreshedConversations.every(item => {
+            return item.id !== conversationId;
+          }))) {
+          await loadActiveConversation(conversationId);
         }
       } catch (error) {
         reportError(error, "实时状态校准失败");
@@ -1747,7 +1814,6 @@ code?: number; })?.response?.status ??
       }
     });
   }, [
-    activeConversationId,
     loadActiveConversation,
     loadConversations,
     loadPresence,
@@ -1774,11 +1840,14 @@ code?: number; })?.response?.status ??
       if (!remainsAccessible) {
         conversationCacheRef.current.delete(conversationId);
 
-        if (activeConversationId === conversationId) {
+        if (selectedConversationRef.current === conversationId) {
+          selectedConversationRef.current = null;
+          historyConversationRef.current = null;
           activeConversationRequestRef.current += 1;
           preloadedConversationIdRef.current = null;
           setConversationOpening(false);
           setContactListVisible(true);
+          setMessageFocusId(null);
           setActiveConversationId(null);
           setActiveConversation(null);
           setMessages([]);
@@ -1796,14 +1865,13 @@ code?: number; })?.response?.status ??
         return;
       }
 
-      if (activeConversationId === conversationId) {
+      if (selectedConversationRef.current === conversationId && historyConversationRef.current !== conversationId) {
         await loadActiveConversation(conversationId);
       }
     } catch (error) {
       reportError(error, "同步会话变更失败");
     }
   }, [
-    activeConversationId,
     conversationCacheRef,
     loadActiveConversation,
     loadConversations,
@@ -1933,7 +2001,8 @@ code?: number; })?.response?.status ??
   ]);
 
   useEffect(() => {
-    if (!activeConversationId || activeConversation?.id !== activeConversationId || !conversationCacheRef.current.has(activeConversationId)) {
+    if (!activeConversationId || messageFocusId !== null || historyConversationRef.current === activeConversationId ||
+      activeConversation?.id !== activeConversationId || !conversationCacheRef.current.has(activeConversationId)) {
       return;
     }
 
@@ -1948,6 +2017,7 @@ code?: number; })?.response?.status ??
     activeConversationId,
     conversationCacheRef,
     hasMoreMessages,
+    messageFocusId,
     messages,
     writeConversationCache
   ]);
@@ -2001,7 +2071,7 @@ code?: number; })?.response?.status ??
 
         if (unreadState) {
           setConversations(currentConversations => {
-            return updateConversationUnreadState(currentConversations, unreadState, document.visibilityState === "visible" ? selectedConversationRef.current : null);
+            return updateConversationUnreadState(currentConversations, unreadState);
           });
         }
 
@@ -2015,6 +2085,9 @@ code?: number; })?.response?.status ??
           const recalledId = change.message_id;
 
           if (recalledId) {
+            rememberUnavailableMessages([
+              recalledId
+            ]);
             const cached = conversationCacheRef.current.get(change.conversation_id);
 
             if (cached) {
@@ -2046,8 +2119,6 @@ code?: number; })?.response?.status ??
         return;
       }
 
-      const realtimeMessage = pickWsMessage(wsEvent?.payload);
-
       if (wsEvent?.type === "error") {
 
         // 服务端返回 error 时优先定位对应 request_id，把本地 sending 消息标记失败。
@@ -2066,6 +2137,13 @@ code?: number; })?.response?.status ??
 
         return;
       }
+
+      const received = pickWsMessage(wsEvent?.payload);
+
+      const realtimeMessage = received && unavailableMessageIdsRef.current.has(received.id) ? {
+        ...received,
+        status: "recalled"
+      } : received;
 
       if (!realtimeMessage) {
         return;
@@ -2095,12 +2173,16 @@ code?: number; })?.response?.status ??
           });
         }
 
-        if (realtimeMessage.conversation_id === selectedConversationRef.current) {
+        if (realtimeMessage.conversation_id === selectedConversationRef.current && historyConversationRef.current !== realtimeMessage.conversation_id) {
           setMessages(currentMessages => {
             return mergeMessage(currentMessages, realtimeMessage);
           });
         }
 
+        return;
+      }
+
+      if (realtimeMessage.status === "recalled") {
         return;
       }
 
@@ -2116,7 +2198,7 @@ code?: number; })?.response?.status ??
         });
       }
 
-      if (realtimeMessage.conversation_id === selectedConversationRef.current) {
+      if (realtimeMessage.conversation_id === selectedConversationRef.current && historyConversationRef.current !== realtimeMessage.conversation_id) {
         setMessages(currentMessages => {
           return mergeMessage(currentMessages, realtimeMessage);
         });
@@ -2131,7 +2213,7 @@ code?: number; })?.response?.status ??
           }).
               then(readState => {
                 setConversations(currentConversations => {
-                  return updateConversationUnreadState(currentConversations, readState, activeConversationId);
+                  return updateConversationUnreadState(currentConversations, readState);
                 });
               }).
               catch(error => {
@@ -2146,7 +2228,9 @@ code?: number; })?.response?.status ??
 
       setConversations(currentConversations => {
         return updateConversationSummary(currentConversations, realtimeMessage, {
-          activeConversationId,
+          activeConversationId: document.visibilityState === "visible" && historyConversationRef.current !== selectedConversationRef.current
+            ? selectedConversationRef.current
+            : null,
           currentUserId: currentUser?.id
         });
       });
@@ -2160,7 +2244,6 @@ code?: number; })?.response?.status ??
       handleEvent(wsEvent);
     }
   }, [
-    activeConversationId,
     clearPendingMessage,
     conversationCacheRef,
     currentUser?.id,
@@ -2169,6 +2252,7 @@ code?: number; })?.response?.status ??
     isRecentlyAckedMessage,
     lastEvent,
     rememberAckedMessage,
+    rememberUnavailableMessages,
     refreshAllUserList,
     reconcileChangedConversation,
     reportError,
@@ -2261,6 +2345,7 @@ code?: number; })?.response?.status ??
     handleOpenGroupProfile,
     handleRefresh,
     handleRecallMessage,
+    handleReturnToLatest,
     handleRemoveMember,
     handleSearch,
     handleSelectConversation,
