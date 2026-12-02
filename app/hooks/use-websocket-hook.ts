@@ -6,6 +6,10 @@ import {
   useState
 } from "react";
 
+import {
+  apiClient
+} from "~/request";
+
 type TWebSocketStatus = "idle" | "connecting" | "open" | "closed" | "error";
 
 interface IWebSocketEvent {
@@ -16,6 +20,7 @@ interface IWebSocketEvent {
 }
 
 interface IWebSocketHookState {
+  drainEvents: () => IWebSocketEvent[];
   lastEvent: IWebSocketEvent | null;
   sendJson: (payload: unknown) => boolean;
   status: TWebSocketStatus;
@@ -25,11 +30,11 @@ const HEARTBEAT_INTERVAL_MS = 25_000;
 
 const RECONNECT_DELAY_MS = 2000;
 
-function buildWebSocketUrl(token: string, deviceId: string): string {
+function buildWebSocketUrl(ticket: string, deviceId: string): string {
   const url = new URL("/api/ws", window.location.origin);
 
   url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  url.searchParams.set("token", token);
+  url.searchParams.set("ticket", ticket);
   url.searchParams.set("device_id", deviceId);
 
   return url.href;
@@ -75,6 +80,8 @@ function useWebSocketHook(token: string, deviceId: string): IWebSocketHookState 
 
   const shouldReconnectRef = useRef(false);
 
+  const pendingEventsRef = useRef<IWebSocketEvent[]>([]);
+
   const [
     status,
     setStatus
@@ -84,6 +91,15 @@ function useWebSocketHook(token: string, deviceId: string): IWebSocketHookState 
     lastEvent,
     setLastEvent
   ] = useState<IWebSocketEvent | null>(null);
+
+  // React 可能合并多次状态更新。事件暂存于队列，状态仅用于唤醒消费方。
+  const drainEvents = useCallback((): IWebSocketEvent[] => {
+    const events = pendingEventsRef.current;
+
+    pendingEventsRef.current = [];
+
+    return events;
+  }, []);
 
   const clearReconnectTimer = useCallback((): void => {
     if (!reconnectTimerRef.current) {
@@ -110,15 +126,38 @@ function useWebSocketHook(token: string, deviceId: string): IWebSocketHookState 
 
     shouldReconnectRef.current = true;
 
+    let disposed = false;
+
     let removeSocketListeners: (() => void) | null = null;
 
     // connect 会被初次连接和 close 后重连共用，因此内部每次都先清理上一条连接的副作用。
-    const connect = (): void => {
+    const connect = async (): Promise<void> => {
       clearHeartbeatTimer();
       setStatus("connecting");
       removeSocketListeners?.();
 
-      const socket = new WebSocket(buildWebSocketUrl(token, deviceId));
+      let ticket: string;
+
+      try {
+
+        // 每次重连都换取短时凭据，避免把 API 的长期会话 JWT 放入握手 URL。
+        ({
+          ticket
+        } = await apiClient.post<{ ticket: string }>("/api/ws/ticket"));
+      } catch {
+        if (!disposed) {
+          setStatus("error");
+          reconnectTimerRef.current = window.setTimeout(connect, RECONNECT_DELAY_MS);
+        }
+
+        return;
+      }
+
+      if (disposed) {
+        return;
+      }
+
+      const socket = new WebSocket(buildWebSocketUrl(ticket, deviceId));
 
       socketRef.current = socket;
 
@@ -142,6 +181,7 @@ function useWebSocketHook(token: string, deviceId: string): IWebSocketHookState 
       const handleMessage = (event: MessageEvent): void => {
         const parsedEvent = parseWsEvent(event.data);
 
+        pendingEventsRef.current.push(parsedEvent);
         setLastEvent(parsedEvent);
       };
 
@@ -176,10 +216,12 @@ function useWebSocketHook(token: string, deviceId: string): IWebSocketHookState 
     // 延迟到当前任务结束后再建立连接，避免 React 开发模式的 effect 预演立即关闭 CONNECTING socket。
     reconnectTimerRef.current = window.setTimeout(() => {
       reconnectTimerRef.current = null;
-      connect();
+      void connect();
     }, 0);
 
     return () => {
+      disposed = true;
+      pendingEventsRef.current = [];
       shouldReconnectRef.current = false;
       removeSocketListeners?.();
       clearHeartbeatTimer();
@@ -200,14 +242,20 @@ function useWebSocketHook(token: string, deviceId: string): IWebSocketHookState 
         return false;
       }
 
-      // 返回 boolean 让上层决定是否降级到 HTTP 发送消息。
-      socketRef.current.send(JSON.stringify(payload));
+      try {
+        socketRef.current.send(JSON.stringify(payload));
 
-      return true;
+        return true;
+      } catch {
+
+        // 连接可能在状态检查和发送之间关闭。由上层用同一消息键走 HTTP 兜底。
+        return false;
+      }
     };
   }, []);
 
   return {
+    drainEvents,
     lastEvent,
     sendJson,
     status

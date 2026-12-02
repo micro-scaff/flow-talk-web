@@ -1,5 +1,10 @@
 import {
-  Avatar, Badge, Checkbox, Form, Input, Modal
+  Avatar,
+  Badge,
+  Checkbox,
+  Form,
+  Input,
+  Modal
 } from "antd";
 import type {
   ReactElement
@@ -41,6 +46,10 @@ function GroupCreateModal({
 
   return (
     <Modal
+      confirmLoading={state.groupCreating}
+      okButtonProps={{
+        disabled: state.groupAvatarUploading
+      }}
       okText="创建"
       open={dialogs.groupModalOpen}
       title="创建群聊"
@@ -51,6 +60,7 @@ function GroupCreateModal({
         return void actions.handleCreateGroup();
       }}>
       <Form
+        disabled={state.groupCreating}
         form={forms.groupForm}
         layout="vertical">
         <Form.Item
@@ -79,14 +89,8 @@ function GroupCreateModal({
         </Form.Item>
 
         <Form.Item
-          label="成员"
-          name="memberIds"
-          rules={[
-            {
-              message: "请至少选择一位群成员",
-              required: true
-            }
-          ]}>
+          label="成员（可选）"
+          name="memberIds">
           <Checkbox.Group className="flow-group-member-checkboxes">
             {memberOptions.map(option => {
               const userName = getUserName(option.user);

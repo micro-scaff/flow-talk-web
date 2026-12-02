@@ -52,7 +52,8 @@ npm run build
 
 ## 主要路由
 
-- `/login`：账号或外部身份登录
+- `/login`：本地账号登录，提供外部接入入口
+- `/external-access`：按服务端配置选择身份提供方并交换登录令牌
 - `/register`：注册
 - `/`：联系人和会话工作台
 - `/conversations/:conversationId`：指定会话

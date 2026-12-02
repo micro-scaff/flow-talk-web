@@ -64,6 +64,7 @@ export interface IDataConversationListItem extends IDataConversation {
 }
 
 export interface IDataMessagePage {
+  ["unavailable_ids"]?: number[];
   ["has_more"]: boolean;
   items: IDataMessage[];
   ["next_before_id"]?: number;
@@ -79,6 +80,7 @@ export interface IDataReadState {
 }
 
 export interface IDataConversationChanged {
+  ["message_id"]?: number;
   ["change_type"]: "members" | "message" | "profile" | string;
   ["conversation_id"]: number;
 }
@@ -91,6 +93,7 @@ export interface IDataDevicePayload {
 }
 
 export interface IDataDevice {
+  ["device_id"]: string;
   data: IDataDevicePayload;
   id: number;
   ["updated_at"]?: string;

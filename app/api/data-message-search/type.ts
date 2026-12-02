@@ -4,6 +4,7 @@ import type {
 
 export interface IParamsMessageSearch {
   ["conversation_id"]?: number;
+  ["before_id"]?: number;
   keyword: string;
   limit?: number;
 }

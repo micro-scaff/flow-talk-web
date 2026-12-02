@@ -54,7 +54,15 @@ function isVideoResource(messageItem: IDataMessage): boolean {
 }
 
 function renderMessageContent(messageItem: IDataMessage): ReactElement {
-  if (isImageMessage(messageItem)) {
+  const configuredUrl = messageItem.content?.url ?? "";
+
+  // 外部网址可以作为点击链接，图片和视频只自动读取本服务管理的资源。
+  const localResource = (/^\/api\/static\/(?:managed|images|videos)\/[A-Za-z0-9./-]+$/u).test(configuredUrl) &&
+    !configuredUrl.includes("/../");
+
+  const safeResource = localResource || (/^https:\/\//iu).test(configuredUrl) ? configuredUrl : "";
+
+  if (isImageMessage(messageItem) && localResource) {
     const resourceName = readResourceName(messageItem);
 
     return (
@@ -68,10 +76,10 @@ function renderMessageContent(messageItem: IDataMessage): ReactElement {
     );
   }
 
-  if (isVideoResource(messageItem)) {
+  if (isVideoResource(messageItem) && localResource) {
     const resourceName = readResourceName(messageItem);
 
-    const resourceUrl = messageItem.content?.url || "";
+    const resourceUrl = safeResource;
 
     const fileSize = typeof messageItem.content?.size === "number" ? formatFileSize(messageItem.content.size) : "";
 
@@ -95,10 +103,10 @@ function renderMessageContent(messageItem: IDataMessage): ReactElement {
     );
   }
 
-  if (isFileMessage(messageItem)) {
+  if (safeResource && (isFileMessage(messageItem) || isImageMessage(messageItem) || isVideoResource(messageItem))) {
     const resourceName = readResourceName(messageItem);
 
-    const resourceUrl = messageItem.content?.url || "";
+    const resourceUrl = safeResource;
 
     const fileSize = typeof messageItem.content?.size === "number" ? formatFileSize(messageItem.content.size) : "";
 

@@ -25,11 +25,13 @@ import {
 interface IAuthShellProps {
   children: ReactNode;
   eyebrow: string;
+  description?: string;
   title: string;
 }
 
 export function AuthShell({
   children,
+  description = "进入你的流言现场，听听大家正在说什么。",
   eyebrow,
   title
 }: IAuthShellProps): ReactElement {
@@ -169,7 +171,7 @@ export function AuthShell({
             </Typography.Title>
 
             <Typography.Text className="form-support">
-              进入你的流言现场，听听大家正在说什么。
+              {description}
             </Typography.Text>
           </div>
 

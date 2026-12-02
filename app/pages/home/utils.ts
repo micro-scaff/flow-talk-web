@@ -216,7 +216,8 @@ function isSameMessage(source: IDataMessage, target: IDataMessage): boolean {
   }
 
   // 发送中和后端确认消息的 id 不同，client_msg_id 是幂等去重的稳定依据。
-  return Boolean(source.client_msg_id && target.client_msg_id && source.client_msg_id === target.client_msg_id);
+  return Boolean(source.sender_id === target.sender_id && source.conversation_id === target.conversation_id &&
+    source.client_msg_id && source.client_msg_id === target.client_msg_id);
 }
 
 function hasMessage(currentMessages: IDataMessage[], nextMessage: IDataMessage): boolean {
@@ -230,15 +231,20 @@ function mergeMessage(currentMessages: IDataMessage[], nextMessage: IDataMessage
     return isSameMessage(item, nextMessage);
   });
 
-  if (messageIndex === -1) {
-    return [
-      ...currentMessages,
-      nextMessage
-    ];
+  // 服务端 ID 顺序独立于事件到达顺序。临时消息留在已入库消息之后。
+  const merged = currentMessages.filter((_item, index) => {
+    return index !== messageIndex;
+  });
+
+  if (nextMessage.status !== "recalled") {
+    merged.push(nextMessage);
   }
 
-  return currentMessages.map((item, index) => {
-    return index === messageIndex ? nextMessage : item;
+  // merged 是本次创建的新数组，原地排序兼容项目目标浏览器。
+  // eslint-disable-next-line unicorn/no-array-sort
+  return merged.sort((left, right) => {
+    return (left.id > 0 ? left.id : Number.MAX_SAFE_INTEGER) -
+      (right.id > 0 ? right.id : Number.MAX_SAFE_INTEGER);
   });
 }
 
@@ -248,11 +254,12 @@ function updateConversationSummary(
     options: IUpdateConversationSummaryOptions
 ): IDataConversationListItem[] {
   return currentConversations.map(conversation => {
-    if (conversation.id !== messageItem.conversation_id) {
+    if (conversation.id !== messageItem.conversation_id || messageItem.status === "recalled" ||
+      (conversation.last_message_id ?? 0) > messageItem.id) {
       return conversation;
     }
 
-    const isSameClientMessage = Boolean(conversation.last_message?.client_msg_id && messageItem.client_msg_id && conversation.last_message.client_msg_id === messageItem.client_msg_id);
+    const isSameClientMessage = Boolean(conversation.last_message && isSameMessage(conversation.last_message, messageItem));
 
     const isRepeatedMessage = conversation.last_message_id === messageItem.id || isSameClientMessage;
 
@@ -279,16 +286,17 @@ function updateConversationUnreadState(
       return conversation;
     }
 
-    if (readState.revision && conversation.unread_revision && readState.revision < conversation.unread_revision) {
+    if (readState.revision !== undefined && conversation.unread_revision !== undefined && readState.revision < conversation.unread_revision) {
       return conversation;
     }
 
     return {
       ...conversation,
-      last_message_id: readState.last_message_id || conversation.last_message_id,
-      last_read_message_id: readState.last_read_message_id || conversation.last_read_message_id,
+      last_message_id: readState.last_message_id ?? conversation.last_message_id,
+      last_message: readState.last_message_id === 0 ? undefined : conversation.last_message,
+      last_read_message_id: readState.last_read_message_id ?? conversation.last_read_message_id,
       unread_count: conversation.id === activeConversationId ? 0 : readState.unread_count ?? conversation.unread_count,
-      unread_revision: readState.revision || conversation.unread_revision
+      unread_revision: readState.revision ?? conversation.unread_revision
     };
   });
 }
@@ -338,21 +346,6 @@ function markMessageFailed(currentMessages: IDataMessage[], clientMsgId: string)
   });
 }
 
-function replaceSendingMessage(currentMessages: IDataMessage[], nextMessage: IDataMessage): IDataMessage[] {
-  if (!nextMessage.client_msg_id) {
-    return currentMessages;
-  }
-
-  // 只替换 sending 状态，避免晚到的 ack 覆盖已经通过 deliver 合并过的正式消息。
-  return currentMessages.map(item => {
-    if (item.client_msg_id === nextMessage.client_msg_id && item.status === "sending") {
-      return nextMessage;
-    }
-
-    return item;
-  });
-}
-
 function isFormValidationError(error: unknown): boolean {
   return typeof error === "object" && error !== null && "errorFields" in error;
 }
@@ -392,7 +385,6 @@ export {
   mergePresence,
   pickWsMessage,
   readMessageText,
-  replaceSendingMessage,
   shouldRefreshForRealtimeMessage,
   updateConversationSummary,
   updateConversationUnreadState

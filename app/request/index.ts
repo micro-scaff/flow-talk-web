@@ -58,7 +58,10 @@ function redirectToLogin(): void {
     location
   } = window;
 
-  if (location.pathname === "/login") {
+  if ([
+    "/login",
+    "/external-access"
+  ].includes(location.pathname)) {
     return;
   }
 
@@ -104,6 +107,9 @@ function createRequestClient(options?: RequestClientOptions): RequestClient {
 
     // 后端 401 代表 token 失效或未登录，直接退出到登录页，不走 refresh token。
     clearAuthState();
+    void clearMediaSession().catch(() => {
+      return undefined;
+    });
     redirectToLogin();
   }
 
@@ -157,6 +163,14 @@ function createRequestClient(options?: RequestClientOptions): RequestClient {
   return client;
 }
 
+function clearMediaSession(): Promise<Response> {
+  return fetch("/api/auth/logout", {
+    method: "POST",
+    keepalive: true,
+    signal: AbortSignal.timeout(2500)
+  });
+}
+
 const apiClient = createRequestClient();
 
 // 不带业务响应解析的原始 client，预留给 favicon、静态探测等非标准响应场景。
@@ -164,6 +178,7 @@ const baseRequestClient = new RequestClient();
 
 export {
   apiClient,
+  clearMediaSession,
   authTokenStorage,
   baseRequestClient,
   createRequestClient

@@ -1,8 +1,10 @@
 import {
+  EyeOutlined,
   ReloadOutlined,
   UndoOutlined
 } from "@ant-design/icons";
 import {
+  App,
   Avatar,
   Button,
   Modal,
@@ -15,6 +17,9 @@ import {
   useRef
 } from "react";
 
+import {
+  dataMessageReceipts
+} from "~/api";
 import type {
   IDataMessage
 } from "~/api";
@@ -43,6 +48,10 @@ function MessageRow({
   message,
   viewModel
 }: IMessageRowProps): ReactElement {
+  const {
+    modal
+  } = App.useApp();
+
   const {
     actions,
     state
@@ -73,6 +82,47 @@ function MessageRow({
     );
   }
 
+  async function showReadReceipts(): Promise<void> {
+    const dialog = modal.info({
+      title: "消息回执",
+      content: "正在读取…"
+    });
+
+    try {
+      const receipts = await dataMessageReceipts({
+        message_id: message.id
+      });
+
+      const readers = receipts.filter(receipt => {
+        return receipt.status === "read" && receipt.user_id !== message.sender_id;
+      });
+
+      dialog.update({
+        content: readers.length > 0
+          ? (
+            <ul>
+              {readers.map(reader => {
+                const user = state.users.find(item => {
+                  return item.id === reader.user_id;
+                });
+
+                return (
+                  <li key={reader.user_id}>
+                    {user ? getUserName(user) : `用户 ${reader.user_id}`}
+                  </li>
+                );
+              })}
+            </ul>
+          )
+          : "暂无已读回执"
+      });
+    } catch {
+      dialog.update({
+        content: "无法获取回执，请稍后重试。"
+      });
+    }
+  }
+
   function confirmRecallMessage(): void {
     if (!canRecallMessage || recallConfirmOpenRef.current) {
       return;
@@ -95,7 +145,9 @@ function MessageRow({
   }
 
   return (
-    <div className={`flow-message-row ${isMine ? "is-mine justify-end" : "is-peer justify-start"} flex items-end gap-2`}>
+    <div
+      data-message-id={message.id}
+      className={`flow-message-row ${isMine ? "is-mine justify-end" : "is-peer justify-start"} flex items-end gap-2`}>
       {!isMine && renderMessageAvatar()}
 
       <div className={`flow-message-group group ${isMine ? "is-mine items-end" : "is-peer items-start"} flex flex-col`}>
@@ -156,6 +208,19 @@ function MessageRow({
             </span>
           )}
         </div>
+
+        {canRecallMessage && (
+          <Button
+            aria-label="查看已读回执"
+            icon={<EyeOutlined />}
+            size="small"
+            type="text"
+            onClick={() => {
+              void showReadReceipts();
+            }}>
+            已读回执
+          </Button>
+        )}
 
         {message.status === "failed" && (
           <Button

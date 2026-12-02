@@ -1,6 +1,5 @@
 import {
-  dataListUsers,
-  dataMarkMessageRead
+  dataListUsers
 } from "~/api";
 import type {
   IDataConversationChanged,
@@ -15,7 +14,7 @@ const MESSAGE_ACK_TIMEOUT_MS = 8000;
 const REALTIME_REFRESH_DEBOUNCE_MS = 200;
 
 // 后端当前没有 user.created 实时事件；页面可见时轻量校准通讯录，补齐新注册用户。
-const USER_LIST_REFRESH_INTERVAL_MS = 15_000;
+const USER_LIST_REFRESH_INTERVAL_MS = 60_000;
 
 const SUPPORTED_IMAGE_EXTENSIONS = new Set([
   "gif",
@@ -95,10 +94,32 @@ function getUserListSignature(userList: IDataListUsers): string {
   }).join("|");
 }
 
-function dataListAllUsers(): Promise<IDataListUsers> {
-  return dataListUsers({
-    all: true
-  });
+async function dataListAllUsers(): Promise<IDataListUsers> {
+
+  // 通讯录使用有上限的页面，单个响应的大小不会随用户总数无限增长。
+  const limit = 200;
+
+  const users: IDataListUsers = [];
+
+  let beforeId: number | undefined;
+
+  for (;;) {
+
+    // 下一页依赖上一页的最后 ID，顺序请求可保持稳定分页。
+    // eslint-disable-next-line no-await-in-loop
+    const page = await dataListUsers({
+      before_id: beforeId,
+      limit
+    });
+
+    users.push(...page);
+
+    beforeId = page.at(-1)?.id;
+
+    if (page.length < limit || !beforeId) {
+      return users;
+    }
+  }
 }
 
 function isMobileWorkbenchViewport(): boolean {
@@ -133,27 +154,12 @@ function mergeMessagePage(currentMessages: IDataMessage[], pageItems: IDataMessa
   ]);
 }
 
-// 单条回执是辅助状态，只为尚未越过会话已读游标的新消息写入，避免每次打开会话重复更新整页回执。
-function markIncomingMessagesRead(messages: IDataMessage[], currentUserId?: number, lastReadMessageId = 0): void {
-  const messageIds = messages.
-      filter(messageItem => {
-        return messageItem.id > lastReadMessageId && messageItem.sender_id !== currentUserId;
-      }).
-      map(messageItem => {
-        return messageItem.id;
-      });
-
-  if (messageIds.length === 0) {
-    return;
-  }
-
-  void Promise.all(messageIds.map(messageId => {
-    return dataMarkMessageRead({
-      message_id: messageId
-    });
-  })).catch(() => {
-
-    // 回执失败不阻断消息阅读，请求层已经负责用户可见的错误提示。
+// 只为本次展示的外部消息写回执。由会话已读接口在同一事务内提交。
+function getReceiptMessageIds(messages: IDataMessage[], currentUserId?: number, lastReadMessageId = 0): number[] {
+  return messages.filter(item => {
+    return item.id > lastReadMessageId && item.sender_id !== currentUserId;
+  }).map(item => {
+    return item.id;
   });
 }
 
@@ -199,7 +205,7 @@ export {
   dataListAllUsers,
   getUserListSignature,
   isMobileWorkbenchViewport,
-  markIncomingMessagesRead,
+  getReceiptMessageIds,
   mergeMessagePage,
   MESSAGE_ACK_TIMEOUT_MS,
   pickWsConversationChanged,

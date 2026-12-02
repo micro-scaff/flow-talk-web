@@ -23,7 +23,9 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": {
-        changeOrigin: true,
+
+        // 保留浏览器访问的 Host，让同源 WS 校验在开发代理下也成立。
+        changeOrigin: false,
         target: "http://127.0.0.1:8080",
         ws: true
       }

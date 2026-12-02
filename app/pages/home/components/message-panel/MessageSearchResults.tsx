@@ -25,11 +25,15 @@ const {
 
 interface IMessageSearchResultsProps {
   actions: IHomeWorkbenchActions;
+  hasMore: boolean;
+  loading: boolean;
   messages: IDataMessage[];
 }
 
 function MessageSearchResults({
   actions,
+  hasMore,
+  loading,
   messages
 }: IMessageSearchResultsProps): ReactElement | null {
   if (messages.length === 0) {
@@ -63,7 +67,7 @@ function MessageSearchResults({
           </Button>
         </div>
 
-        {messages.slice(0, 5).map(item => {
+        {messages.map(item => {
           return (
             <button
               key={item.id}
@@ -82,6 +86,16 @@ function MessageSearchResults({
             </button>
           );
         })}
+
+        {hasMore && (
+          <Button
+            loading={loading}
+            onClick={() => {
+              return void actions.handleSearch(true);
+            }}>
+            加载更多结果
+          </Button>
+        )}
       </Space>
     </div>
   );

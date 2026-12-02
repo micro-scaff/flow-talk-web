@@ -1,5 +1,7 @@
 import {
-  Form, Modal, Select
+  Form,
+  Modal,
+  Select
 } from "antd";
 import type {
   ReactElement

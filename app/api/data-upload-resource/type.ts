@@ -3,7 +3,9 @@ import type {
 } from "../shared/type";
 
 export interface IParamsUploadResource {
+  ["conversation_id"]?: number;
   file: File;
+  purpose: "avatar" | "attachment";
   type: "image" | "video";
 }
 

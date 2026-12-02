@@ -17,6 +17,7 @@ function dataMessageSearch(params: IParamsMessageSearch): Promise<IDataMessageSe
   }
 
   return apiClient.post<IDataMessageSearch, Omit<IParamsMessageSearch, "conversation_id">>("/api/messages/search", {
+    before_id: params.before_id,
     keyword: params.keyword,
     limit: params.limit
   });

@@ -1,11 +1,16 @@
 import {
-  Button, Space, Spin, Typography
+  Button,
+  Space,
+  Spin,
+  Typography
 } from "antd";
 import type {
   ReactElement
 } from "react";
 import {
-  useEffect, useRef, useState
+  useEffect,
+  useRef,
+  useState
 } from "react";
 
 import type {
@@ -16,7 +21,8 @@ import type {
   IHomeWorkbenchViewModel
 } from "../type";
 import {
-  isRenderableMessage, isTextMessage
+  isRenderableMessage,
+  isTextMessage
 } from "../utils";
 import {
   ChatMessageSkeleton
@@ -119,6 +125,14 @@ function MessagePanel({
     }
 
     const animationFrame = window.requestAnimationFrame(() => {
+      if (state.messageFocusId) {
+        chatScrollRef.current?.querySelector(`[data-message-id="${CSS.escape(String(state.messageFocusId))}"]`)?.scrollIntoView({
+          block: "center"
+        });
+
+        return;
+      }
+
       messageBottomRef.current?.scrollIntoView({
         block: "end"
       });
@@ -138,6 +152,7 @@ function MessagePanel({
     latestMessage?.sent_at,
     latestMessage?.status,
     state.activeConversationId,
+    state.messageFocusId,
     state.messageLoading,
     visibleMessages.length
   ]);
@@ -175,6 +190,8 @@ function MessagePanel({
     <div className="flow-chat-panel flex h-full min-w-0 flex-col">
       <MessageSearchResults
         actions={actions}
+        hasMore={state.searchHasMore}
+        loading={state.searching}
         messages={textSearchResults} />
 
       <div

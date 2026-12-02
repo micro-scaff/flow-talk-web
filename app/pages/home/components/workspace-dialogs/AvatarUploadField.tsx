@@ -2,7 +2,10 @@ import {
   UploadOutlined
 } from "@ant-design/icons";
 import {
-  Avatar, Button, Space, Upload
+  Avatar,
+  Button,
+  Space,
+  Upload
 } from "antd";
 import type {
   UploadProps

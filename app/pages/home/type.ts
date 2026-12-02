@@ -48,14 +48,18 @@ export interface IHomeWorkbenchState {
   draftText: string;
   errorNotice: string;
   groupAvatarUploading: boolean;
+  groupCreating: boolean;
   hasMoreMessages: boolean;
   loading: boolean;
   loadingMoreMessages: boolean;
   messageLoading: boolean;
+  messageFocusId: number | null;
   messages: IDataMessage[];
   presences: Record<number, IDataPresence>;
   resourceUploading: boolean;
+  searchHasMore: boolean;
   searchResults: IDataMessage[];
+  searching: boolean;
   searchText: string;
   selectedDirectUserId: number | null;
   sending: boolean;
@@ -85,7 +89,7 @@ export interface IHomeWorkbenchActions {
   handleCreateDirect: () => Promise<void>;
   handleCreateDirectWithUser: (userId: number) => Promise<void>;
   handleCreateGroup: () => Promise<void>;
-  handleDeleteDevice: () => Promise<void>;
+  handleDeleteDevice: (deviceId: string) => Promise<void>;
   handleLeaveGroup: () => Promise<void>;
   handleOpenGroupCreate: () => void;
   handleLoadMoreMessages: () => Promise<void>;
@@ -95,7 +99,7 @@ export interface IHomeWorkbenchActions {
   handleRefresh: () => Promise<void>;
   handleRecallMessage: (message: IDataMessage) => Promise<void>;
   handleRemoveMember: (userId: number) => Promise<void>;
-  handleSearch: () => Promise<void>;
+  handleSearch: (loadMore?: boolean) => Promise<void>;
   handleSelectConversation: (conversationId: number) => Promise<void>;
   handleSendResource: (file: File) => Promise<void>;
   handleSendMessage: () => Promise<void>;

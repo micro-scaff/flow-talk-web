@@ -14,7 +14,8 @@ export default [
   route(".well-known/appspecific/com.chrome.devtools.json", "resources/chrome-devtools.ts"),
   route("conversations/:conversationId", "pages/conversations/index.tsx"),
 
-  // 登录和注册独立成页，避免未登录用户加载聊天工作台的大块逻辑。
+  // 认证入口独立成页，避免未登录用户加载聊天工作台的大块逻辑。
   route("login", "pages/login/index.tsx"),
+  route("external-access", "pages/external-access/index.tsx"),
   route("register", "pages/register/index.tsx")
 ] satisfies RouteConfig;

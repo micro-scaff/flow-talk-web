@@ -46,6 +46,9 @@ import type {
   IDataPresence
 } from "~/api";
 import {
+  clearMediaSession
+} from "~/request";
+import {
   useWebSocketHook
 } from "~/hooks/use-websocket-hook";
 import {
@@ -77,7 +80,6 @@ import {
   mergeMessage,
   mergePresence,
   pickWsMessage,
-  replaceSendingMessage,
   shouldRefreshForRealtimeMessage,
   updateConversationSummary,
   updateConversationUnreadState
@@ -89,7 +91,7 @@ import {
   dataListAllUsers,
   getUserListSignature,
   isMobileWorkbenchViewport,
-  markIncomingMessagesRead,
+  getReceiptMessageIds,
   mergeMessagePage,
   MESSAGE_ACK_TIMEOUT_MS,
   pickWsConversationChanged,
@@ -125,6 +127,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   const wsState = useWebSocketHook(session?.token || "", deviceId);
 
   const {
+    drainEvents,
     lastEvent,
     sendJson,
     status: wsStatus
@@ -144,6 +147,21 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   const hasOpenedWebSocketRef = useRef(false);
 
   const activeConversationRequestRef = useRef(0);
+
+  // UI 当前选择与异步请求的目标独立记录。回包必须验证归属，避免串入新会话。
+  const selectedConversationRef = useRef<number | null>(null);
+
+  const conversationListRequestRef = useRef(0);
+
+  const groupCreateRequestRef = useRef<{ fingerprint: string;
+id: string; } | null>(null);
+
+  const groupCreateInFlightRef = useRef(false);
+
+  const [
+    groupCreating,
+    setGroupCreating
+  ] = useState(false);
 
   const messageSearchRequestRef = useRef(0);
 
@@ -210,6 +228,26 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     searchResults,
     setSearchResults
   ] = useState<IDataMessage[]>([]);
+
+  const [
+    messageFocusId,
+    setMessageFocusId
+  ] = useState<number | null>(null);
+
+  const searchTargetRef = useRef<{ conversationId: number;
+id: number; } | null>(null);
+
+  const [
+    searchHasMore,
+    setSearchHasMore
+  ] = useState(false);
+
+  const [
+    searching,
+    setSearching
+  ] = useState(false);
+
+  const submittedSearchRef = useRef("");
 
   const [
     searchText,
@@ -368,13 +406,42 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   }, []);
 
   const loadConversations = useCallback(async (): Promise<IDataConversationListItem[]> => {
+    const sequence = ++conversationListRequestRef.current;
+
     const conversationList = await dataConversationList();
 
-    // 同步更新 ref，保证紧接着发生的路由加载或 WebSocket 事件读取到最新快照。
-    conversationsRef.current = conversationList;
-    setConversations(conversationList);
+    if (conversationListRequestRef.current !== sequence || isLoggingOutRef.current) {
+      return conversationsRef.current;
+    }
 
-    return conversationList;
+    const currentById = new Map(conversationsRef.current.map(item => {
+      return [
+        item.id,
+        item
+      ];
+    }));
+
+    const mergedList = conversationList.map(item => {
+      const current = currentById.get(item.id);
+
+      return current && (current.unread_revision ?? 0) > (item.unread_revision ?? 0)
+        ? {
+          ...item,
+          last_message: current.last_message,
+          last_message_id: current.last_message_id,
+          last_message_at: current.last_message_at,
+          last_read_message_id: current.last_read_message_id,
+          unread_count: current.unread_count,
+          unread_revision: current.unread_revision
+        }
+        : item;
+    });
+
+    // 同步更新 ref，保证紧接着发生的路由加载或 WebSocket 事件读取到最新快照。
+    conversationsRef.current = mergedList;
+    setConversations(mergedList);
+
+    return mergedList;
   }, []);
 
   const applyUserList = useCallback((userList: IDataListUsers, force = false): boolean => {
@@ -420,9 +487,20 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         message_type: pendingMessage.messageType || "text"
       });
 
-      setMessages(currentMessages => {
-        return mergeMessage(currentMessages, response);
-      });
+      const cached = conversationCacheRef.current.get(pendingMessage.conversationId);
+
+      if (cached) {
+        writeConversationCache(pendingMessage.conversationId, {
+          messages: mergeMessage(cached.messages, response)
+        });
+      }
+
+      if (selectedConversationRef.current === pendingMessage.conversationId) {
+        setMessages(currentMessages => {
+          return mergeMessage(currentMessages, response);
+        });
+      }
+
       setConversations(currentConversations => {
         return updateConversationSummary(currentConversations, response, {
           activeConversationId,
@@ -430,17 +508,30 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         });
       });
     } catch (error) {
-      setMessages(currentMessages => {
-        return markMessageFailed(currentMessages, pendingMessage.clientMsgId);
-      });
+      const cached = conversationCacheRef.current.get(pendingMessage.conversationId);
+
+      if (cached) {
+        writeConversationCache(pendingMessage.conversationId, {
+          messages: markMessageFailed(cached.messages, pendingMessage.clientMsgId)
+        });
+      }
+
+      if (selectedConversationRef.current === pendingMessage.conversationId) {
+        setMessages(currentMessages => {
+          return markMessageFailed(currentMessages, pendingMessage.clientMsgId);
+        });
+      }
+
       reportError(error, "消息发送失败");
     } finally {
       setSending(false);
     }
   }, [
     activeConversationId,
+    conversationCacheRef,
     currentUser?.id,
-    reportError
+    reportError,
+    writeConversationCache
   ]);
 
   const loadDevices = useCallback(async (): Promise<void> => {
@@ -513,9 +604,17 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       return;
     }
 
-    const presenceList = await dataBatchPresence({
-      user_ids: userIds
-    });
+    const presenceList: IDataPresence[] = [];
+
+    // 按页查询在线状态，避免为大型通讯录一次发送巨大的 ID 列表。
+    for (let offset = 0; offset < userIds.length && !isLoggingOutRef.current; offset += 200) {
+
+      // 顺序查询批次，避免大型通讯录重连时对服务端同时发出大量在线请求。
+      // eslint-disable-next-line no-await-in-loop
+      presenceList.push(...await dataBatchPresence({
+        user_ids: userIds.slice(offset, offset + 200)
+      }));
+    }
 
     if (isLoggingOutRef.current) {
       return;
@@ -621,6 +720,22 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   ]);
 
   const loadActiveConversation = useCallback(async (conversationId: number): Promise<boolean> => {
+    if (selectedConversationRef.current !== conversationId) {
+      return false;
+    }
+
+    const target = searchTargetRef.current?.conversationId === conversationId ? searchTargetRef.current : null;
+
+    const startingCachedMessages = conversationCacheRef.current.get(conversationId)?.messages ?? [];
+
+    const knownCacheIds = startingCachedMessages.filter(item => {
+      return item.id > 0;
+    }).slice(-1000).map(item => {
+      return item.id;
+    });
+
+    const startingMessageId = knownCacheIds.at(-1) ?? 0;
+
     const requestSequence = activeConversationRequestRef.current + 1;
 
     activeConversationRequestRef.current = requestSequence;
@@ -646,7 +761,9 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
           conversation_id: conversationId
         }),
         dataMessageList({
+          around_id: target?.id,
           conversation_id: conversationId,
+          known_ids: knownCacheIds.length > 0 ? knownCacheIds : undefined,
           limit: 30
         })
       ]);
@@ -655,7 +772,34 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         return false;
       }
 
-      const nextMessages = sortMessagesById(messagePage.items);
+      const unavailable = new Set(messagePage.unavailable_ids);
+
+      const validatedCachedIds = new Set(knownCacheIds);
+
+      const latestPage = sortMessagesById(messagePage.items.filter(item => {
+        return !unavailable.has(item.id);
+      }));
+
+      const cached = conversationCacheRef.current.get(conversationId);
+
+      const oldest = messagePage.next_before_id || latestPage.at(0)?.id || 0;
+
+      // 保留已加载的更早历史、等待确认的消息，以及本次请求发出后收到的实时消息。
+      // 权威页面覆盖自身区间，因此该区间内已撤回的消息会消失。
+      const covered = mergeMessagePage(
+          (cached?.messages ?? []).filter(item => {
+            return item.id <= 0 || (oldest > 0 && item.id < oldest && validatedCachedIds.has(item.id) && !unavailable.has(item.id)) ||
+            (item.id > startingMessageId && item.id > (latestPage.at(-1)?.id ?? 0) && item.status === "normal");
+          }),
+          latestPage
+      ).filter(item => {
+        return !item.client_msg_id || item.id > 0 ||
+        latestPage.every(saved => {
+          return !(saved.sender_id === item.sender_id && saved.client_msg_id === item.client_msg_id);
+        });
+      });
+
+      const nextMessages = target ? latestPage : covered;
 
       const conversationSummary = conversationsRef.current.find(conversation => {
         return conversation.id === conversationId;
@@ -666,11 +810,17 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         ...detail
       };
 
-      const nextBeforeMessageId = messagePage.next_before_id || nextMessages.at(0)?.id || null;
+      const hasEarlierPage = !target && startingCachedMessages.length <= 1000 && Boolean(cached?.nextBeforeMessageId && cached.nextBeforeMessageId < oldest);
+
+      const hasMore = startingCachedMessages.length > 1000 || (hasEarlierPage ? cached?.hasMoreMessages ?? false : messagePage.has_more);
+
+      const nextBeforeMessageId = target ? oldest || null : covered.find(item => {
+        return item.id > 0;
+      })?.id ?? null;
 
       writeConversationCache(conversationId, {
         conversation: nextConversation,
-        hasMoreMessages: messagePage.has_more,
+        hasMoreMessages: hasMore,
         isLoaded: true,
         messages: nextMessages,
         nextBeforeMessageId
@@ -678,19 +828,24 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
 
       setActiveConversation(nextConversation);
       setMessages(nextMessages);
-      setHasMoreMessages(messagePage.has_more);
+      setMessageFocusId(target?.id ?? null);
+
+      if (target && searchTargetRef.current === target) {
+        searchTargetRef.current = null;
+      }
+
+      setHasMoreMessages(hasMore);
       nextBeforeMessageIdRef.current = nextBeforeMessageId;
 
-      markIncomingMessagesRead(nextMessages, currentUser?.id, conversationSummary?.last_read_message_id);
+      const lastMessageId = latestPage.at(-1)?.id;
 
-      const lastMessageId = nextMessages.at(-1)?.id;
-
-      if (lastMessageId) {
+      if (lastMessageId && !target && document.visibilityState === "visible") {
 
         // 已读状态是辅助写入，失败不应打断用户阅读消息。
         void dataMarkConversationRead({
           conversation_id: conversationId,
-          last_read_message_id: lastMessageId
+          last_read_message_id: lastMessageId,
+          receipt_message_ids: getReceiptMessageIds(latestPage, currentUser?.id, conversationSummary?.last_read_message_id)
         }).
             then(readState => {
               setConversations(currentConversations => {
@@ -705,6 +860,25 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       return true;
     } catch (error) {
       if (activeConversationRequestRef.current === requestSequence) {
+        const status = (error as { response?: { status?: number };
+code?: number; })?.response?.status ??
+          (error as { code?: number })?.code;
+
+        if (status === 404 && target && searchTargetRef.current === target) {
+          searchTargetRef.current = null;
+          reportError(error, "目标消息已不可用");
+
+          return loadActiveConversation(conversationId);
+        }
+
+        if (status === 403 || status === 404) {
+          conversationCacheRef.current.delete(conversationId);
+          setActiveConversation(null);
+          setMessages([]);
+          setHasMoreMessages(false);
+          nextBeforeMessageIdRef.current = null;
+        }
+
         reportError(error, "会话详情或消息加载失败");
       }
 
@@ -716,6 +890,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     }
   }, [
     applyConversationCache,
+    conversationCacheRef,
     currentUser?.id,
     reportError,
     writeConversationCache
@@ -728,6 +903,8 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       return;
     }
 
+    const requestSequence = activeConversationRequestRef.current;
+
     setLoadingMoreMessages(true);
 
     try {
@@ -736,6 +913,10 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         conversation_id: activeConversationId,
         limit: 30
       });
+
+      if (activeConversationRequestRef.current !== requestSequence || selectedConversationRef.current !== activeConversationId) {
+        return;
+      }
 
       const nextBeforeMessageId = messagePage.next_before_id || null;
 
@@ -766,10 +947,19 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   ]);
 
   const handleSelectConversation = useCallback(async (conversationId: number): Promise<void> => {
+    if (selectedConversationRef.current !== conversationId) {
+      setDraftText("");
+      setMessageFocusId(null);
+    }
+
+    selectedConversationRef.current = conversationId;
+    activeConversationRequestRef.current += 1;
 
     // 消息搜索结果只属于发起搜索时的会话；切换会话前立即清空，避免路由
     // 更新和异步详情加载之间短暂展示上一会话的内容。
     messageSearchRequestRef.current += 1;
+    setSearching(false);
+    setSearchHasMore(false);
     setSearchResults([]);
     setSearchText("");
 
@@ -835,6 +1025,8 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   ]);
 
   const handleBackToContactList = useCallback((): void => {
+    selectedConversationRef.current = null;
+    activeConversationRequestRef.current += 1;
     setConversationOpening(false);
     setContactListVisible(true);
     setActiveConversationId(null);
@@ -851,8 +1043,8 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         return;
       }
 
-      if (activeConversationId) {
-        await loadActiveConversation(activeConversationId);
+      if (activeConversationId && !await loadActiveConversation(activeConversationId)) {
+        return;
       }
 
       message.success("已刷新会话数据");
@@ -912,6 +1104,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   ]);
 
   const handleOpenGroupCreate = useCallback((): void => {
+    groupCreateRequestRef.current = null;
     groupForm.setFieldsValue({
       avatarUrl: "",
       memberIds: [],
@@ -923,21 +1116,43 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   ]);
 
   const handleCreateGroup = useCallback(async (): Promise<void> => {
+    if (groupCreateInFlightRef.current) {
+      return;
+    }
+
+    groupCreateInFlightRef.current = true;
+    setGroupCreating(true);
+
     try {
       const values = await groupForm.validateFields();
+
+      // 保留同一次建群操作的请求 ID。若请求超时但已经入库，重试会返回同一个群。
+      const fingerprint = JSON.stringify(values);
+
+      if (groupCreateRequestRef.current?.fingerprint !== fingerprint) {
+        groupCreateRequestRef.current = {
+          fingerprint,
+          id: createClientMessageId()
+        };
+      }
 
       const conversation = await dataCreateGroupConversation({
         avatar_url: values.avatarUrl,
         member_ids: values.memberIds,
+        request_id: groupCreateRequestRef.current.id,
         title: values.title
       });
 
+      groupCreateRequestRef.current = null;
       groupForm.resetFields();
       setGroupModalOpen(false);
       await loadConversations();
       await handleSelectConversation(conversation.id);
     } catch (error) {
       reportError(error, "创建群聊失败");
+    } finally {
+      groupCreateInFlightRef.current = false;
+      setGroupCreating(false);
     }
   }, [
     groupForm,
@@ -958,6 +1173,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     try {
       const resource = await dataUploadResource({
         file,
+        purpose: "avatar",
         type: "image"
       });
 
@@ -1171,9 +1387,20 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
 
     // 先乐观插入本地消息，保证回车后界面即时响应。
     setSending(true);
-    setMessages(currentMessages => {
-      return mergeMessage(currentMessages, localMessage);
-    });
+    const cache = conversationCacheRef.current.get(activeConversationId);
+
+    if (cache) {
+      writeConversationCache(activeConversationId, {
+        messages: mergeMessage(cache.messages, localMessage)
+      });
+    }
+
+    if (selectedConversationRef.current === activeConversationId) {
+      setMessages(currentMessages => {
+        return mergeMessage(currentMessages, localMessage);
+      });
+    }
+
     const sentByWebSocket = sendJson({
       payload: {
         client_msg_id: clientMsgId,
@@ -1204,10 +1431,12 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   }, [
     activeConversationId,
     clearPendingMessage,
+    conversationCacheRef,
     currentUser?.id,
     pendingMessagesRef,
     sendMessageByHttp,
-    sendJson
+    sendJson,
+    writeConversationCache
   ]);
 
   const handleSendMessage = useCallback(async (): Promise<void> => {
@@ -1241,11 +1470,19 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       return;
     }
 
+    if (file.size >= 100 * 1024 * 1024) {
+      message.warning("文件大小必须小于 100 MB");
+
+      return;
+    }
+
     setResourceUploading(true);
 
     try {
       const resource = await dataUploadResource({
+        conversation_id: activeConversationId,
         file,
+        purpose: "attachment",
         type: resourceType
       });
 
@@ -1338,7 +1575,19 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     reportError
   ]);
 
-  const handleSearch = useCallback(async (): Promise<void> => {
+  const handleSearch = useCallback(async (loadMore = false): Promise<void> => {
+    const keyword = searchText.trim();
+
+    if (loadMore && (keyword !== submittedSearchRef.current || searchResults.length === 0)) {
+      return;
+    }
+
+    if (!loadMore) {
+      setSearchHasMore(false);
+      setSearchResults([]);
+      submittedSearchRef.current = keyword;
+    }
+
     const requestSequence = messageSearchRequestRef.current + 1;
 
     messageSearchRequestRef.current = requestSequence;
@@ -1349,10 +1598,13 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       return;
     }
 
+    setSearching(true);
+
     try {
       const results = await dataMessageSearch({
+        before_id: loadMore ? searchResults.at(-1)?.id : undefined,
         conversation_id: activeConversationId || undefined,
-        keyword: searchText.trim(),
+        keyword,
         limit: 20
       });
 
@@ -1360,9 +1612,15 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         return;
       }
 
-      setSearchResults(results);
+      setSearchResults(previous => {
+        return (loadMore ? [
+          ...previous,
+          ...results
+        ] : results);
+      });
+      setSearchHasMore(results.length === 20);
 
-      if (results.length === 0) {
+      if (results.length === 0 && !loadMore) {
         message.info("未找到相关消息");
       }
     } catch (error) {
@@ -1371,20 +1629,37 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       }
 
       reportError(error, "消息搜索失败");
+    } finally {
+      if (messageSearchRequestRef.current === requestSequence) {
+        setSearching(false);
+      }
     }
   }, [
     activeConversationId,
     message,
     reportError,
+    searchResults,
     searchText
   ]);
 
   const handleOpenSearchResult = useCallback((messageItem: IDataMessage): void => {
     setSearchResults([]);
     setSearchText("");
+    searchTargetRef.current = {
+      conversationId: messageItem.conversation_id,
+      id: messageItem.id
+    };
+
+    if (selectedConversationRef.current === messageItem.conversation_id) {
+      void loadActiveConversation(messageItem.conversation_id);
+
+      return;
+    }
+
     void handleSelectConversation(messageItem.conversation_id);
   }, [
-    handleSelectConversation
+    handleSelectConversation,
+    loadActiveConversation
   ]);
 
   const handleUpsertDevice = useCallback(async (): Promise<void> => {
@@ -1393,9 +1668,9 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     upsertCurrentDevice
   ]);
 
-  const handleDeleteDevice = useCallback(async (): Promise<void> => {
+  const handleDeleteDevice = useCallback(async (targetDeviceId: string): Promise<void> => {
     try {
-      await dataDeleteDevice();
+      await dataDeleteDevice(targetDeviceId);
 
       await loadDevices();
     } catch (error) {
@@ -1406,7 +1681,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     reportError
   ]);
 
-  const handleLogout = useCallback((): void => {
+  const handleLogout = useCallback(async (): Promise<void> => {
     isLoggingOutRef.current = true;
 
     if (refreshConversationsTimerRef.current) {
@@ -1416,6 +1691,11 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
 
     setErrorNotice("");
     clearSession();
+
+    // 媒体凭据为 HttpOnly，退出时由服务端清除。网络失败仍应完成本地退出。
+    await clearMediaSession().catch(() => {
+      return undefined;
+    });
     navigate("/login", {
       replace: true
     });
@@ -1582,9 +1862,8 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
         return;
       }
 
-      void refreshAllUserList().catch(error => {
-        reportError(error, "用户列表自动更新失败");
-      });
+      // 周期校准补偿 Redis、慢连接或短暂断网期间可能丢失的通知。
+      void reconcileRealtimeSnapshots();
     }, USER_LIST_REFRESH_INTERVAL_MS);
 
     return () => {
@@ -1592,8 +1871,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     };
   }, [
     currentUser?.id,
-    refreshAllUserList,
-    reportError
+    reconcileRealtimeSnapshots
   ]);
 
   useEffect(() => {
@@ -1603,9 +1881,18 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
 
     setContactListVisible(routeConversationId === null);
     messageSearchRequestRef.current += 1;
+    setSearching(false);
+    setSearchHasMore(false);
     setSearchResults([]);
     setSearchText("");
 
+    if (selectedConversationRef.current !== routeConversationId) {
+      activeConversationRequestRef.current += 1;
+      setDraftText("");
+      setMessageFocusId(null);
+    }
+
+    selectedConversationRef.current = routeConversationId;
     setActiveConversationId(currentConversationId => {
       if (routeConversationId === currentConversationId) {
         return currentConversationId;
@@ -1646,7 +1933,7 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
   ]);
 
   useEffect(() => {
-    if (!activeConversationId || !conversationCacheRef.current.has(activeConversationId)) {
+    if (!activeConversationId || activeConversation?.id !== activeConversationId || !conversationCacheRef.current.has(activeConversationId)) {
       return;
     }
 
@@ -1682,158 +1969,202 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
       return;
     }
 
-    const wsEvent = lastEvent;
+    if (!lastEvent) {
+      return;
+    }
 
-    if (wsEvent?.type === "presence.changed") {
-      const presence = pickWsPresence(wsEvent.payload);
+    const handleEvent = (wsEvent: typeof lastEvent): void => {
+      if (wsEvent?.type === "presence.changed") {
+        const presence = pickWsPresence(wsEvent.payload);
 
-      if (presence) {
-        setPresences(currentPresences => {
-          return mergePresence(currentPresences, presence);
-        });
+        if (presence) {
+          setPresences(currentPresences => {
+            return mergePresence(currentPresences, presence);
+          });
 
-        const isKnownUser = usersRef.current.some(user => {
-          return user.id === presence.user_id;
-        });
+          const isKnownUser = usersRef.current.some(user => {
+            return user.id === presence.user_id;
+          });
 
-        if (!isKnownUser) {
-          void refreshAllUserList(true).catch(error => {
-            reportError(error, "用户列表自动更新失败");
+          if (!isKnownUser) {
+            void refreshAllUserList(true).catch(error => {
+              reportError(error, "用户列表自动更新失败");
+            });
+          }
+        }
+
+        return;
+      }
+
+      if (wsEvent?.type === "conversation.unread.changed") {
+        const unreadState = pickWsUnreadState(wsEvent.payload);
+
+        if (unreadState) {
+          setConversations(currentConversations => {
+            return updateConversationUnreadState(currentConversations, unreadState, document.visibilityState === "visible" ? selectedConversationRef.current : null);
           });
         }
+
+        return;
       }
 
-      return;
-    }
+      if (wsEvent?.type === "conversation.changed") {
+        const change = pickWsConversationChanged(wsEvent.payload);
 
-    if (wsEvent?.type === "conversation.unread.changed") {
-      const unreadState = pickWsUnreadState(wsEvent.payload);
+        if (change) {
+          const recalledId = change.message_id;
 
-      if (unreadState) {
-        setConversations(currentConversations => {
-          return updateConversationUnreadState(currentConversations, unreadState, activeConversationId);
-        });
+          if (recalledId) {
+            const cached = conversationCacheRef.current.get(change.conversation_id);
+
+            if (cached) {
+              writeConversationCache(change.conversation_id, {
+                messages: cached.messages.filter(item => {
+                  return item.id !== recalledId;
+                })
+              });
+            }
+
+            if (selectedConversationRef.current === change.conversation_id) {
+              setMessages(current => {
+                return current.filter(item => {
+                  return item.id !== recalledId;
+                });
+              });
+            }
+
+            setSearchResults(current => {
+              return current.filter(item => {
+                return item.id !== recalledId;
+              });
+            });
+          }
+
+          void reconcileChangedConversation(change.conversation_id);
+        }
+
+        return;
       }
 
-      return;
-    }
+      const realtimeMessage = pickWsMessage(wsEvent?.payload);
 
-    if (wsEvent?.type === "conversation.changed") {
-      const change = pickWsConversationChanged(wsEvent.payload);
+      if (wsEvent?.type === "error") {
 
-      if (change) {
-        void reconcileChangedConversation(change.conversation_id);
+        // 服务端返回 error 时优先定位对应 request_id，把本地 sending 消息标记失败。
+        const pendingMessage = wsEvent.requestId ? clearPendingMessage(wsEvent.requestId) : null;
+
+        if (pendingMessage) {
+          setMessages(currentMessages => {
+            return markMessageFailed(currentMessages, pendingMessage.clientMsgId);
+          });
+          setSending(false);
+        }
+
+        const errorMessage = getActionErrorMessage(wsEvent.payload, "消息发送失败");
+
+        setErrorNotice(errorMessage);
+
+        return;
       }
 
-      return;
-    }
+      if (!realtimeMessage) {
+        return;
+      }
 
-    const realtimeMessage = pickWsMessage(wsEvent?.payload);
+      if (wsEvent?.type === "message.ack") {
 
-    if (wsEvent?.type === "error") {
+        // ack 只确认发送方本地消息；真正的广播还可能随后以 deliver 到达。
+        const pendingByRequestId = wsEvent.requestId ? clearPendingMessage(wsEvent.requestId) : null;
 
-      // 服务端返回 error 时优先定位对应 request_id，把本地 sending 消息标记失败。
-      const pendingMessage = wsEvent.requestId ? clearPendingMessage(wsEvent.requestId) : null;
+        if (!pendingByRequestId) {
+          const pendingByClientId = findPendingMessageByClientId(realtimeMessage.client_msg_id);
 
-      if (pendingMessage) {
-        setMessages(currentMessages => {
-          return markMessageFailed(currentMessages, pendingMessage.clientMsgId);
-        });
+          if (pendingByClientId) {
+            clearPendingMessage(pendingByClientId[0]);
+          }
+        }
+
         setSending(false);
+        rememberAckedMessage(realtimeMessage);
+
+        const cached = conversationCacheRef.current.get(realtimeMessage.conversation_id);
+
+        if (cached) {
+          writeConversationCache(realtimeMessage.conversation_id, {
+            messages: mergeMessage(cached.messages, realtimeMessage)
+          });
+        }
+
+        if (realtimeMessage.conversation_id === selectedConversationRef.current) {
+          setMessages(currentMessages => {
+            return mergeMessage(currentMessages, realtimeMessage);
+          });
+        }
+
+        return;
       }
 
-      const errorMessage = getActionErrorMessage(wsEvent.payload, "消息发送失败");
+      const isRecentlyAcked = isRecentlyAckedMessage(realtimeMessage);
 
-      setErrorNotice(errorMessage);
+      const shouldRefreshIfMissing = !isRecentlyAcked && shouldRefreshForRealtimeMessage(wsEvent?.type, realtimeMessage, messagesRef.current);
 
-      return;
-    }
+      const cachedRealtimeConversation = conversationCacheRef.current.get(realtimeMessage.conversation_id);
 
-    if (!realtimeMessage) {
-      return;
-    }
+      if (cachedRealtimeConversation?.isLoaded) {
+        writeConversationCache(realtimeMessage.conversation_id, {
+          messages: mergeMessage(cachedRealtimeConversation.messages, realtimeMessage)
+        });
+      }
 
-    if (wsEvent?.type === "message.ack") {
+      if (realtimeMessage.conversation_id === selectedConversationRef.current) {
+        setMessages(currentMessages => {
+          return mergeMessage(currentMessages, realtimeMessage);
+        });
 
-      // ack 只确认发送方本地消息；真正的广播还可能随后以 deliver 到达。
-      const pendingByRequestId = wsEvent.requestId ? clearPendingMessage(wsEvent.requestId) : null;
-
-      if (!pendingByRequestId) {
-        const pendingByClientId = findPendingMessageByClientId(realtimeMessage.client_msg_id);
-
-        if (pendingByClientId) {
-          clearPendingMessage(pendingByClientId[0]);
+        if (realtimeMessage.id > 0 && realtimeMessage.sender_id !== currentUser?.id && document.visibilityState === "visible") {
+          void dataMarkConversationRead({
+            conversation_id: realtimeMessage.conversation_id,
+            last_read_message_id: realtimeMessage.id,
+            receipt_message_ids: [
+              realtimeMessage.id
+            ]
+          }).
+              then(readState => {
+                setConversations(currentConversations => {
+                  return updateConversationUnreadState(currentConversations, readState, activeConversationId);
+                });
+              }).
+              catch(error => {
+                reportError(error, "标记会话已读失败");
+              });
         }
       }
 
-      setSending(false);
-      rememberAckedMessage(realtimeMessage);
+      const conversationExists = conversationsRef.current.some(conversation => {
+        return conversation.id === realtimeMessage.conversation_id;
+      });
 
-      if (realtimeMessage.conversation_id === activeConversationId) {
-        setMessages(currentMessages => {
-          return replaceSendingMessage(currentMessages, realtimeMessage);
+      setConversations(currentConversations => {
+        return updateConversationSummary(currentConversations, realtimeMessage, {
+          activeConversationId,
+          currentUserId: currentUser?.id
         });
+      });
+
+      if (!conversationExists && shouldRefreshIfMissing) {
+        scheduleConversationRefresh("实时消息后刷新会话列表失败");
       }
+    };
 
-      return;
-    }
-
-    const isRecentlyAcked = isRecentlyAckedMessage(realtimeMessage);
-
-    const shouldRefreshIfMissing = !isRecentlyAcked && shouldRefreshForRealtimeMessage(wsEvent?.type, realtimeMessage, messagesRef.current);
-
-    const cachedRealtimeConversation = conversationCacheRef.current.get(realtimeMessage.conversation_id);
-
-    if (cachedRealtimeConversation?.isLoaded) {
-      writeConversationCache(realtimeMessage.conversation_id, {
-        messages: mergeMessage(cachedRealtimeConversation.messages, realtimeMessage)
-      });
-    }
-
-    if (realtimeMessage.conversation_id === activeConversationId) {
-      setMessages(currentMessages => {
-        return mergeMessage(currentMessages, realtimeMessage);
-      });
-
-      if (realtimeMessage.id > 0 && realtimeMessage.sender_id !== currentUser?.id) {
-        markIncomingMessagesRead([
-          realtimeMessage
-        ], currentUser?.id);
-
-        void dataMarkConversationRead({
-          conversation_id: realtimeMessage.conversation_id,
-          last_read_message_id: realtimeMessage.id
-        }).
-            then(readState => {
-              setConversations(currentConversations => {
-                return updateConversationUnreadState(currentConversations, readState, activeConversationId);
-              });
-            }).
-            catch(error => {
-              reportError(error, "标记会话已读失败");
-            });
-      }
-    }
-
-    const conversationExists = conversationsRef.current.some(conversation => {
-      return conversation.id === realtimeMessage.conversation_id;
-    });
-
-    setConversations(currentConversations => {
-      return updateConversationSummary(currentConversations, realtimeMessage, {
-        activeConversationId,
-        currentUserId: currentUser?.id
-      });
-    });
-
-    if (!conversationExists && shouldRefreshIfMissing) {
-      scheduleConversationRefresh("实时消息后刷新会话列表失败");
+    for (const wsEvent of drainEvents()) {
+      handleEvent(wsEvent);
     }
   }, [
     activeConversationId,
     clearPendingMessage,
     conversationCacheRef,
     currentUser?.id,
+    drainEvents,
     findPendingMessageByClientId,
     isRecentlyAckedMessage,
     lastEvent,
@@ -1878,14 +2209,18 @@ function useHomeWorkbenchHook(): IHomeWorkbenchViewModel {
     draftText,
     errorNotice,
     groupAvatarUploading,
+    groupCreating,
     hasMoreMessages,
     loading,
     loadingMoreMessages,
     messageLoading,
+    messageFocusId,
     messages,
     presences,
     resourceUploading,
+    searchHasMore,
     searchResults,
+    searching,
     searchText,
     selectedDirectUserId,
     sending,

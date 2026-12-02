@@ -1,5 +1,6 @@
 import {
   Avatar,
+  App,
   Badge,
   Button,
   Tag,
@@ -48,6 +49,10 @@ function ConversationMemberRow({
   isGroup,
   item
 }: IConversationMemberRowProps): ReactElement {
+  const {
+    modal
+  } = App.useApp();
+
   const {
     member,
     presence,
@@ -151,6 +156,25 @@ function ConversationMemberRow({
                 管理员
               </button>
             </div>
+          )}
+
+          {canChangeMemberRole && (
+            <Button
+              size="small"
+              type="text"
+              onClick={() => {
+                modal.confirm({
+                  title: `将群主转让给 ${memberName}？`,
+                  content: "转让后，你将成为普通成员。",
+                  okText: "确认转让",
+                  cancelText: "取消",
+                  onOk: () => {
+                    return actions.handleUpdateMemberRole(member.user_id, "owner");
+                  }
+                });
+              }}>
+              转让群主
+            </Button>
           )}
 
           {(currentMember?.role === "owner" || member.role === "member") && (

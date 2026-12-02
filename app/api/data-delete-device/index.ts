@@ -6,8 +6,8 @@ import type {
   IDataDeleteDevice
 } from "./type";
 
-function dataDeleteDevice(): Promise<IDataDeleteDevice> {
-  return apiClient.delete<IDataDeleteDevice>("/api/devices");
+function dataDeleteDevice(deviceId: string): Promise<IDataDeleteDevice> {
+  return apiClient.delete<IDataDeleteDevice>(`/api/devices?device_id=${encodeURIComponent(deviceId)}`);
 }
 
 export { dataDeleteDevice };

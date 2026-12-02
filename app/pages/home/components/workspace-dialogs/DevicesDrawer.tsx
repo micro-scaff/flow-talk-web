@@ -1,8 +1,14 @@
 import {
-  CheckCircleOutlined, DeleteOutlined, LaptopOutlined
+  CheckCircleOutlined,
+  DeleteOutlined,
+  LaptopOutlined
 } from "@ant-design/icons";
 import {
-  Avatar, Button, Drawer, Empty, Space
+  Avatar,
+  Button,
+  Drawer,
+  Empty,
+  Space
 } from "antd";
 import type {
   ReactElement
@@ -50,7 +56,7 @@ function DevicesDrawer({
           {state.devices.map(device => {
             const deviceData = device.data;
 
-            const deviceId = typeof deviceData.device_id === "string" ? deviceData.device_id : String(device.id);
+            const deviceId = device.device_id;
 
             const platform = typeof deviceData.platform === "string" ? deviceData.platform : "web";
 
@@ -72,11 +78,12 @@ function DevicesDrawer({
 
                 <Button
                   danger
-                  aria-label={`删除 ${platform} 设备`}
+                  aria-label={`删除 ${platform} 设备记录`}
+                  title="删除上报记录"
                   icon={<DeleteOutlined />}
                   type="text"
                   onClick={() => {
-                    return void actions.handleDeleteDevice();
+                    return void actions.handleDeleteDevice(deviceId);
                   }} />
               </div>
             );
