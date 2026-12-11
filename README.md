@@ -46,9 +46,12 @@ npm run dev
 常用校验命令：
 
 ```bash
+npm test
 npm run typecheck
 npm run build
 ```
+
+测试目录、按路径执行和联调范围见 [Web 测试](docs/testing/README.md)。
 
 ## 主要路由
 
