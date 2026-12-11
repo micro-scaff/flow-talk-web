@@ -8,6 +8,10 @@ import type {
   IDataPresence
 } from "~/api";
 
+import {
+  isRenderableMessage
+} from "../utils";
+
 const MESSAGE_ACK_TIMEOUT_MS = 8000;
 
 // 多条实时消息连续到达时合并刷新会话列表，避免短时间内重复打接口。
@@ -154,10 +158,10 @@ function mergeMessagePage(currentMessages: IDataMessage[], pageItems: IDataMessa
   ]);
 }
 
-// 只为本次展示的外部消息写回执。由会话已读接口在同一事务内提交。
-function getReceiptMessageIds(messages: IDataMessage[], currentUserId?: number, lastReadMessageId = 0): number[] {
+// 实时消息可以先推进会话游标，所以本次补齐的消息仍需单独写回执。
+function getReceiptMessageIds(messages: IDataMessage[], currentUserId?: number): number[] {
   return messages.filter(item => {
-    return item.id > lastReadMessageId && item.sender_id !== currentUserId;
+    return item.id > 0 && item.sender_id !== currentUserId && isRenderableMessage(item);
   }).map(item => {
     return item.id;
   });

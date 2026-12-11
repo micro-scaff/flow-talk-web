@@ -339,7 +339,7 @@ function shouldRefreshForRealtimeMessage(
 
 function markMessageFailed(currentMessages: IDataMessage[], clientMsgId: string): IDataMessage[] {
   return currentMessages.map(item => {
-    if (item.client_msg_id !== clientMsgId) {
+    if (item.id > 0 || item.status !== "sending" || item.client_msg_id !== clientMsgId) {
       return item;
     }
 

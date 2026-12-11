@@ -25,7 +25,7 @@ import {
 
 import {
   isAvatarFileSizeAllowed,
-  isImageFile,
+  isAvatarImageFile,
   readFileAsBase64
 } from "../utils";
 
@@ -66,8 +66,8 @@ export function useRegisterFormHook(): IRegisterFormHook {
   }, []);
 
   const onAvatarUpload = async (file: File): Promise<void> => {
-    if (!isImageFile(file)) {
-      message.warning("请选择图片文件");
+    if (!isAvatarImageFile(file)) {
+      message.warning("头像仅支持 BMP、GIF、JPEG、PNG 和 WebP 图片");
 
       return;
     }

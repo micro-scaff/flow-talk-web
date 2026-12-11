@@ -28,13 +28,15 @@ interface IMessageSearchResultsProps {
   hasMore: boolean;
   loading: boolean;
   messages: IDataMessage[];
+  query: string;
 }
 
 function MessageSearchResults({
   actions,
   hasMore,
   loading,
-  messages
+  messages,
+  query
 }: IMessageSearchResultsProps): ReactElement | null {
   if (messages.length === 0) {
     return null;
@@ -61,7 +63,7 @@ function MessageSearchResults({
             size="small"
             type="text"
             onClick={() => {
-              return actions.setSearchResults([]);
+              return actions.handleSearchTextChange("");
             }}>
             清空
           </Button>
@@ -91,7 +93,7 @@ function MessageSearchResults({
           <Button
             loading={loading}
             onClick={() => {
-              return void actions.handleSearch(true);
+              return void actions.handleSearch(query, true);
             }}>
             加载更多结果
           </Button>

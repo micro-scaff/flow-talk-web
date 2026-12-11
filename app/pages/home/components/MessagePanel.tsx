@@ -60,7 +60,7 @@ function MessagePanel({
   const hasActiveConversation = Boolean(state.activeConversationId);
 
   const conversationOpening = hasActiveConversation &&
-    (state.conversationOpening || state.messageLoading || !state.activeConversation);
+    (state.conversationOpening || state.messageLoading || state.activeConversation?.id !== state.activeConversationId);
 
   const [
     skeletonPhase,
@@ -192,7 +192,8 @@ function MessagePanel({
         actions={actions}
         hasMore={state.searchHasMore}
         loading={state.searching}
-        messages={textSearchResults} />
+        messages={textSearchResults}
+        query={state.searchText} />
 
       {state.messageFocusId !== null && (
         <Button
@@ -278,7 +279,7 @@ function MessagePanel({
         </Spin>
       </div>
 
-      {hasActiveConversation && state.messageFocusId === null && (
+      {hasActiveConversation && !conversationOpening && state.messageFocusId === null && (
         <MessageComposer
           inputRef={messageInputRef}
           viewModel={viewModel}

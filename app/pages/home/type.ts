@@ -100,7 +100,8 @@ export interface IHomeWorkbenchActions {
   handleRecallMessage: (message: IDataMessage) => Promise<void>;
   handleReturnToLatest: () => Promise<void>;
   handleRemoveMember: (userId: number) => Promise<void>;
-  handleSearch: (loadMore?: boolean) => Promise<void>;
+  handleSearch: (query: string, loadMore?: boolean) => Promise<void>;
+  handleSearchTextChange: (value: string) => void;
   handleSelectConversation: (conversationId: number) => Promise<void>;
   handleSendResource: (file: File) => Promise<void>;
   handleSendMessage: () => Promise<void>;
@@ -116,8 +117,6 @@ export interface IHomeWorkbenchActions {
   setGroupModalOpen: (open: boolean) => void;
   setMemberModalOpen: (open: boolean) => void;
   setProfileModalOpen: (open: boolean) => void;
-  setSearchResults: (messages: IDataMessage[]) => void;
-  setSearchText: (value: string) => void;
   setSelectedDirectUserId: (userId: number | null) => void;
 }
 

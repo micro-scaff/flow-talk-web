@@ -269,16 +269,10 @@ function WorkspaceHeader({
           placeholder={hasActiveConversation ? "搜索当前流言" : "搜索全部流言"}
           value={state.searchText}
           onChange={event => {
-            const nextValue = event.target.value;
-
-            actions.setSearchText(nextValue);
-
-            if (!nextValue.trim()) {
-              actions.setSearchResults([]);
-            }
+            actions.handleSearchTextChange(event.target.value);
           }}
-          onSearch={() => {
-            void actions.handleSearch();
+          onSearch={(value, _event, info) => {
+            void actions.handleSearch(info?.source === "clear" ? "" : value);
           }} />
 
         <Tooltip title="设备管理">
@@ -318,16 +312,10 @@ function WorkspaceHeader({
             placeholder={hasActiveConversation ? "搜索当前会话" : "搜索全部消息"}
             value={state.searchText}
             onChange={event => {
-              const nextValue = event.target.value;
-
-              actions.setSearchText(nextValue);
-
-              if (!nextValue.trim()) {
-                actions.setSearchResults([]);
-              }
+              actions.handleSearchTextChange(event.target.value);
             }}
-            onSearch={() => {
-              void actions.handleSearch();
+            onSearch={(value, _event, info) => {
+              void actions.handleSearch(info?.source === "clear" ? "" : value);
             }} />
         </div>
       )}

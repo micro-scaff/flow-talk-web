@@ -23,6 +23,8 @@ interface IConversationCacheEntry {
   isLoaded: boolean;
   messages: IDataMessage[];
   nextBeforeMessageId: number | null;
+  snapshotFirstMessageId: number | null;
+  snapshotLastMessageId: number | null;
   updatedAt: number;
 }
 
@@ -56,6 +58,8 @@ function useConversationCacheHook({
       isLoaded: patch.isLoaded ?? currentCache?.isLoaded ?? false,
       messages: patch.messages ?? currentCache?.messages ?? [],
       nextBeforeMessageId: Object.hasOwn(patch, "nextBeforeMessageId") ? patch.nextBeforeMessageId ?? null : currentCache?.nextBeforeMessageId ?? null,
+      snapshotFirstMessageId: Object.hasOwn(patch, "snapshotFirstMessageId") ? patch.snapshotFirstMessageId ?? null : currentCache?.snapshotFirstMessageId ?? null,
+      snapshotLastMessageId: Object.hasOwn(patch, "snapshotLastMessageId") ? patch.snapshotLastMessageId ?? null : currentCache?.snapshotLastMessageId ?? null,
       updatedAt: Date.now()
     });
   }, []);

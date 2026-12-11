@@ -24,6 +24,9 @@ import type {
 import type {
   IRegisterFormHook
 } from "../hooks/use-register-form-hook";
+import {
+  AVATAR_FILE_ACCEPT
+} from "../utils";
 
 interface IRegisterFormProps {
   viewModel: IRegisterFormHook;
@@ -39,7 +42,7 @@ export function RegisterForm({
   const username = Form.useWatch("username", viewModel.form);
 
   const avatarUploadProps: UploadProps = {
-    accept: "image/*",
+    accept: AVATAR_FILE_ACCEPT,
     beforeUpload(file) {
       void viewModel.onAvatarUpload(file);
 
