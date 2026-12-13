@@ -1,3 +1,4 @@
+/** 账号登录表单与其他认证方式的入口。 */
 import {
   ApiOutlined,
   LoginOutlined,
@@ -24,6 +25,12 @@ interface ILoginFormProps {
   viewModel: ILoginFormHook;
 }
 
+/**
+ * 渲染账号登录、提交反馈及相关认证链接。
+ * @param props 登录表单的属性。
+ * @param props.viewModel 登录表单状态和提交方法。
+ * @returns 登录表单及认证导航。
+ */
 export function LoginForm({
   viewModel
 }: ILoginFormProps): ReactElement {
@@ -73,17 +80,6 @@ export function LoginForm({
         </Button>
       </Form>
 
-      <div className="auth-form-separator">
-        <span>外部身份</span>
-      </div>
-
-      <Link
-        className="auth-secondary-link"
-        to="/external-access">
-        <ApiOutlined />
-        <span>外部接入</span>
-      </Link>
-
       {viewModel.authResult?.token && (
         <div className="auth-success">
           <Typography.Text strong>
@@ -96,17 +92,23 @@ export function LoginForm({
         </div>
       )}
 
-      <div className="auth-form-separator">
-        <span>还没有账号？</span>
-      </div>
+      <nav
+        aria-label="其他认证方式"
+        className="auth-alternate-actions">
+        <Link
+          className="auth-secondary-link"
+          to="/external-access">
+          <ApiOutlined aria-hidden="true" />
+          <span>外部接入</span>
+        </Link>
 
-      {/* 使用单一链接语义，避免 Button 与 Link 嵌套造成键盘导航和读屏歧义。 */}
-      <Link
-        className="auth-secondary-link"
-        to="/register">
-        <UserAddOutlined />
-        <span>创建新账号</span>
-      </Link>
+        <Link
+          className="auth-secondary-link"
+          to="/register">
+          <UserAddOutlined aria-hidden="true" />
+          <span>创建新账号</span>
+        </Link>
+      </nav>
     </div>
   );
 }

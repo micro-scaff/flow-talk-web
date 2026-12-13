@@ -1,22 +1,20 @@
-/*
- * Flow Talk visual refresh
- * Nocturnal plum surfaces, whisper-pink paper and one rumor-berry signal.
- */
+/* Flow Talk 浅色与深色主题的公共色值和访问样式。 */
 
 :root {
-  --app-bg: #f4eef2;
-  --app-bg-strong: #fbf7fa;
+  --app-bg: #f5f0f3;
+  --app-bg-strong: #fbf8fa;
   --app-text: #251821;
-  --app-muted: #7d6e78;
+  --app-muted: #685866;
   --app-border: rgba(52, 30, 45, 0.14);
-  --app-primary: #c9366f;
-  --app-primary-strong: #a92559;
+  --app-primary: #b82e62;
+  --app-primary-strong: #9a224f;
   --app-primary-contrast: #fff7fb;
-  --app-accent: #c9366f;
+  --app-accent: var(--app-primary);
   --app-panel: #fbf7fa;
   --app-panel-solid: #fffafd;
   --app-shadow: 0 34px 90px rgba(35, 18, 30, 0.2);
   --app-soft-shadow: 0 12px 34px rgba(35, 18, 30, 0.11);
+  --app-focus-ring: #9a224f;
   --font-display: "Syne", "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
@@ -25,7 +23,7 @@
   --app-bg: #120d13;
   --app-bg-strong: #1a121a;
   --app-text: #f8edf3;
-  --app-muted: #aa98a4;
+  --app-muted: #bbaab5;
   --app-border: rgba(248, 237, 243, 0.15);
   --app-primary: #f0528a;
   --app-primary-strong: #ff78a8;
@@ -35,6 +33,7 @@
   --app-panel-solid: #281b27;
   --app-shadow: 0 34px 90px rgba(0, 0, 0, 0.4);
   --app-soft-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+  --app-focus-ring: #ff9dbd;
 }
 
 html,
@@ -78,5 +77,19 @@ button,
 input,
 textarea {
   font-family: inherit;
+}
+
+/* 让键盘焦点在覆写 Ant Design 控件样式后仍然可见。 */
+:is(.auth-page, .flow-workbench, .ant-modal, .ant-drawer)
+  :is(a, button, input, textarea, [role="button"]):focus-visible,
+:is(.auth-page, .flow-workbench, .ant-modal, .ant-drawer)
+  :is(.ant-input-affix-wrapper, .ant-select):has(input:focus-visible) {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 2px;
+}
+
+:is(.auth-page, .flow-workbench, .ant-modal, .ant-drawer)
+  :is(.ant-input-affix-wrapper, .ant-select) input:focus-visible {
+  outline: none;
 }
 

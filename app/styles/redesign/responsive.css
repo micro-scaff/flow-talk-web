@@ -1,3 +1,5 @@
+/* 认证页面与聊天工作台在窄屏、短视口和减弱动效模式下的样式。 */
+
 @media (max-width: 1080px) {
   .auth-page {
     grid-template-columns: minmax(0, 1fr) minmax(390px, 0.88fr);
@@ -8,10 +10,10 @@
   }
 
   .flow-sidebar.ant-layout-sider {
-    width: 328px !important;
-    min-width: 328px !important;
-    max-width: 328px !important;
-    flex-basis: 328px !important;
+    width: 304px !important;
+    min-width: 304px !important;
+    max-width: 304px !important;
+    flex-basis: 304px !important;
   }
 
   .flow-brand-row {
@@ -38,8 +40,19 @@
   }
 
   .flow-default-screen {
-    gap: 28px;
-    padding: 48px;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 20px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+
+  .flow-default-copy {
+    justify-items: center;
+  }
+
+  .flow-signal-visual {
+    width: min(100%, 330px);
   }
 
   .flow-workbench-main.has-detail-panel {
@@ -52,6 +65,26 @@
 
   .flow-detail-button.ant-btn {
     display: inline-flex;
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1080px) {
+  .flow-topbar {
+    gap: 10px;
+    padding-inline: 16px;
+  }
+
+  .flow-message-search {
+    width: clamp(128px, 18vw, 190px);
+  }
+
+  .flow-topbar-action.ant-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .flow-topbar-action .ant-btn-icon + span {
+    display: none;
   }
 }
 
@@ -72,6 +105,10 @@
 }
 
 @media (min-width: 821px) and (max-height: 850px) {
+  .auth-page {
+    --auth-control-height: 48px;
+  }
+
   .auth-brand-plane {
     padding: 24px clamp(30px, 4vw, 54px) 20px;
   }
@@ -94,7 +131,6 @@
   }
 
   .chat-preview {
-    width: min(100%, 560px);
     border-radius: 14px;
   }
 
@@ -119,8 +155,7 @@
 
   .chat-message p {
     margin: 2px 0 3px;
-    font-size: 11px;
-    line-height: 1.35;
+    line-height: 1.45;
   }
 
   .chat-preview-composer {
@@ -145,19 +180,16 @@
     margin-bottom: 16px;
   }
 
-  .auth-card .ant-input,
-  .auth-card .ant-input-affix-wrapper,
-  .auth-card .ant-btn,
-  .auth-secondary-link {
-    min-height: 50px;
-  }
-
   .form-title.ant-typography {
     font-size: clamp(30px, 2.8vw, 38px);
   }
 }
 
 @media (min-width: 821px) and (max-height: 680px) {
+  .auth-page {
+    --auth-control-height: 44px;
+  }
+
   .auth-brand-footer,
   .chat-message:nth-child(3) {
     display: none;
@@ -169,13 +201,6 @@
 
   .auth-card .ant-form-item {
     margin-bottom: 14px;
-  }
-
-  .auth-card .ant-input,
-  .auth-card .ant-input-affix-wrapper,
-  .auth-card .ant-btn,
-  .auth-secondary-link {
-    min-height: 46px;
   }
 
   .auth-form-separator {
@@ -206,6 +231,7 @@
 
   /* 移动端认证页优先让主操作进入首屏，并为刘海屏、底部手势区留出安全距离。 */
   .auth-page {
+    --auth-control-height: 48px;
     display: block;
     position: fixed;
     top: 0;
@@ -242,7 +268,7 @@
     min-width: 0;
     box-sizing: border-box;
     padding:
-      max(24px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-top))
       clamp(20px, 6vw, 32px)
       calc(32px + env(safe-area-inset-bottom) + var(--auth-keyboard-inset, 0px));
     overflow-x: hidden;
@@ -251,45 +277,48 @@
     scroll-padding-bottom: calc(32px + env(safe-area-inset-bottom) + var(--auth-keyboard-inset, 0px));
   }
 
-  .auth-legal {
-    display: none;
-  }
-
   .auth-topbar {
-    position: fixed;
-    top: max(12px, env(safe-area-inset-top));
-    right: clamp(16px, 5vw, 28px);
-    z-index: 10;
-    display: block;
-    width: 44px;
+    width: min(100%, 460px);
     min-height: 44px;
-    pointer-events: none;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 auto;
   }
 
-  .auth-access-label {
-    display: none;
+  .auth-mobile-wordmark {
+    display: flex;
+    gap: 9px;
+    color: var(--app-text);
+    font-size: 18px;
+  }
+
+  .auth-mobile-wordmark .brand-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .auth-mobile-wordmark .brand-mark::after {
+    border-color: var(--app-bg);
   }
 
   .theme-toggle.ant-btn {
     width: 44px;
     height: 44px;
-    border-color: color-mix(in srgb, var(--app-border) 70%, transparent);
-    background: color-mix(in srgb, var(--app-bg-strong) 86%, transparent);
-    pointer-events: auto;
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    background: var(--app-bg-strong);
   }
 
   .auth-card-zone {
-    width: min(calc(var(--auth-viewport-width, 100vw) - 40px), 430px);
+    width: min(100%, 460px);
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
     gap: 20px;
-    order: 1;
-    margin: 0 auto;
-    padding: 22px 0 28px;
-    overflow-x: hidden;
+    margin: 24px auto 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   .auth-form-heading {
@@ -327,20 +356,12 @@
     margin-bottom: 18px;
   }
 
-  .auth-card .ant-input,
-  .auth-card .ant-input-affix-wrapper,
-  .auth-card .ant-btn,
-  .auth-secondary-link {
-    min-height: 48px;
-  }
-
   .auth-card input {
     font-size: 16px;
   }
 
   .form-title.ant-typography {
-    font-size: clamp(32px, 8.6vw, 40px);
-    line-height: 1.06;
+    font-size: clamp(28px, 7.8vw, 36px);
   }
 
   .form-support.ant-typography {
@@ -427,7 +448,7 @@
     gap: 8px;
     padding: max(10px, env(safe-area-inset-top)) 14px 12px;
     border-bottom: 1px solid var(--flow-border-soft);
-    background: var(--flow-surface);
+    background: var(--flow-surface-elevated);
     box-shadow: none;
   }
 
@@ -440,12 +461,8 @@
     grid-template-columns: 38px minmax(0, 1fr) auto auto;
     padding: 5px 2px;
     border: 0;
-    border-radius: 0;
-  }
-
-  .flow-user-card > div {
-    display: grid;
-    gap: 2px;
+    border-radius: 10px;
+    background: transparent;
   }
 
   .flow-user-avatar.ant-avatar {
@@ -538,46 +555,34 @@
   }
 
   .flow-contact-list {
-    gap: 0;
+    gap: 2px;
     padding: 0 12px 18px;
     overflow-x: hidden;
   }
 
   .flow-contact-row {
-    min-height: 68px;
-    padding: 10px 4px;
-    border-bottom: 1px solid var(--flow-border-soft);
-    border-radius: 0;
+    min-height: 64px;
+    padding: 8px;
+    border-radius: 10px;
     touch-action: manipulation;
   }
 
   .flow-contact-row::before {
-    top: 18px;
-    bottom: 18px;
-    left: -12px;
+    top: 13px;
+    bottom: 13px;
     border-radius: 0 4px 4px 0;
   }
 
-  .flow-contact-row:hover {
-    background: transparent;
-    transform: none;
-  }
-
-  .flow-contact-row.is-active {
-    background: transparent;
-  }
-
   /* 会话模式只保留返回、会话身份和上下文操作，避免窄屏工具栏拥挤。 */
-  .flow-topbar {
+  .flow-topbar,
+  .flow-topbar.is-welcome {
     flex: 0 0 auto;
     max-width: 100%;
-    min-height: calc(68px + env(safe-area-inset-top));
+    min-height: calc(60px + env(safe-area-inset-top));
     gap: 8px;
     padding: env(safe-area-inset-top) 12px 0;
     overflow-x: hidden;
-    background: color-mix(in srgb, var(--flow-surface-elevated) 94%, transparent);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
+    background: var(--flow-surface-elevated);
     transform: translateZ(0);
     animation: none;
   }
@@ -716,7 +721,7 @@
 
   .flow-message-meta.ant-typography {
     margin-bottom: 3px !important;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .flow-message-bubble,
@@ -735,7 +740,7 @@
 
   .flow-message-image,
   .flow-message-video-card {
-    max-width: min(260px, calc(var(--flow-viewport-width, 100vw) - 76px));
+    max-width: min(260px, 100%);
   }
 
   .flow-message-file {
@@ -746,8 +751,8 @@
 
   .flow-default-screen {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(260px, 1fr) auto;
-    padding: 30px 24px 48px;
+    grid-template-rows: auto auto;
+    padding: 24px 20px;
     gap: 18px;
   }
 
@@ -756,7 +761,7 @@
   }
 
   .flow-signal-visual {
-    width: min(calc(var(--flow-viewport-width, 100vw) - 48px), 420px);
+    width: min(86%, 300px);
     margin: 0 auto;
   }
 
@@ -774,12 +779,10 @@
     z-index: 3;
     flex: 0 0 auto;
     max-width: 100%;
+    min-height: 0;
     overflow-x: hidden;
     padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--flow-surface-elevated) 95%, transparent);
-    box-shadow: 0 -10px 28px color-mix(in srgb, var(--flow-shadow) 24%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
+    background: var(--flow-surface-elevated);
     animation: none;
   }
 
@@ -793,6 +796,10 @@
     padding: 10px 12px;
     font-size: 16px;
     line-height: 22px;
+  }
+
+  .flow-message-bubble .whitespace-pre-wrap {
+    font-size: 16px;
   }
 
   .flow-send-button.ant-btn {
@@ -888,38 +895,12 @@
 }
 
 @media (max-width: 480px) {
-  .auth-brand-plane {
-    display: none;
-    min-height: 218px;
-  }
-
   .auth-access-panel {
-    height: 100%;
-    min-height: 100%;
     padding-inline: 20px;
   }
 
   .auth-card-zone {
-    width: min(calc(var(--auth-viewport-width, 100vw) - 40px), 390px);
-    gap: 18px;
-    padding-top: 18px;
-  }
-
-  .auth-version {
-    display: none;
-  }
-
-  .auth-eyebrow {
-    display: none;
-  }
-
-  .auth-card-zone {
-    gap: 16px;
-  }
-
-  .brand-copy.ant-typography {
-    max-width: 290px;
-    font-size: 14px;
+    gap: 20px;
   }
 
   .flow-sidebar-header {

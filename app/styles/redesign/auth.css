@@ -1,11 +1,17 @@
-/* Authentication */
+/* 登录、注册与外部接入页面的共享布局和组件样式。 */
 
 .auth-page {
+  --auth-control-height: 50px;
+  --auth-brand-surface: #211522;
+  --auth-brand-text: #f8edf3;
+  --auth-brand-muted: #cdb8c5;
+  --auth-brand-accent: #f37cab;
   display: grid;
   width: 100%;
   max-width: 100%;
-  min-height: 100svh;
-  grid-template-columns: minmax(0, 1.12fr) minmax(420px, 0.88fr);
+  height: var(--auth-viewport-height, 100dvh);
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.04fr) minmax(420px, 0.96fr);
   overflow-x: hidden;
   overflow-x: clip;
   overflow-y: auto;
@@ -28,18 +34,21 @@
   padding: clamp(28px, 4vw, 58px) clamp(30px, 5vw, 76px) clamp(24px, 3vw, 44px);
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
-  background: #160f17;
-  color: #f8edf3;
+  background: radial-gradient(ellipse at 92% 0%, #442136 0%, transparent 58%), var(--auth-brand-surface);
+  color: var(--auth-brand-text);
 }
 
 .auth-brand-plane::before {
   position: absolute;
-  top: -16%;
-  right: -12%;
-  width: clamp(220px, 34vw, 520px);
+  top: -15%;
+  right: -18%;
+  width: clamp(280px, 41vw, 680px);
   aspect-ratio: 1;
-  border: clamp(48px, 7vw, 100px) solid rgba(201, 54, 111, 0.94);
+  border: 1px solid color-mix(in srgb, var(--auth-brand-accent) 42%, transparent);
   border-radius: 50%;
+  box-shadow:
+    0 0 0 36px color-mix(in srgb, var(--auth-brand-accent) 8%, transparent),
+    0 0 0 76px color-mix(in srgb, var(--auth-brand-accent) 5%, transparent);
   content: "";
   opacity: 0.9;
   pointer-events: none;
@@ -87,7 +96,7 @@
   height: 42px;
   border: 0;
   border-radius: 50%;
-  background: var(--app-primary);
+  background: #b82e62;
   box-shadow: none;
   color: #fff7fb;
   font-family: var(--font-display);
@@ -102,14 +111,12 @@
   bottom: 1px;
   width: 9px;
   height: 9px;
-  border: 2px solid #160f17;
+  border: 2px solid var(--auth-brand-surface);
   border-radius: 50%;
   background: #f8edf3;
   content: "";
 }
 
-.auth-version,
-.auth-access-label,
 .auth-eyebrow,
 .flow-list-eyebrow,
 .flow-workspace-heading > span,
@@ -120,42 +127,40 @@
   text-transform: uppercase;
 }
 
-.auth-version {
-  color: rgba(248, 237, 243, 0.5);
-}
-
 .brand-panel {
   display: grid;
   min-height: 0;
   align-content: center;
-  gap: clamp(28px, 5vh, 58px);
+  justify-items: start;
+  gap: clamp(24px, 4vh, 44px);
   padding: clamp(34px, 6vh, 74px) 0 28px;
 }
 
 .brand-copy-block {
   display: grid;
   max-width: 610px;
-  gap: 12px;
+  gap: 10px;
 }
 
 .auth-eyebrow.ant-typography {
-  color: #e75b91;
+  color: var(--auth-brand-accent);
 }
 
 .brand-title.ant-typography {
+  display: block;
   margin: 0;
-  color: #f8edf3;
+  color: var(--auth-brand-text);
   font-family: var(--font-display);
-  font-size: clamp(58px, 7vw, 104px);
+  font-size: clamp(56px, 6.5vw, 94px);
   font-weight: 700;
   letter-spacing: -0.075em;
-  line-height: 0.88;
+  line-height: 1.02;
 }
 
 .brand-copy.ant-typography {
   max-width: 520px;
   margin: 2px 0 0;
-  color: rgba(248, 237, 243, 0.68);
+  color: var(--auth-brand-muted);
   font-size: clamp(17px, 1.5vw, 22px);
   font-weight: 500;
   line-height: 1.55;
@@ -164,7 +169,7 @@
 .auth-brand-footer {
   display: flex;
   gap: 24px;
-  color: rgba(248, 237, 243, 0.48);
+  color: var(--auth-brand-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -189,23 +194,22 @@
   width: 100%;
   min-height: 100svh;
   max-width: 100%;
-  padding: clamp(28px, 4vw, 58px) clamp(34px, 7vw, 104px) clamp(24px, 3vw, 44px);
-  grid-template-rows: auto 1fr auto;
+  padding: clamp(24px, 4vw, 44px) clamp(28px, 5vw, 76px);
+  grid-template-rows: auto 1fr;
   overflow-x: hidden;
   overflow-x: clip;
-  background: var(--app-bg);
+  background: radial-gradient(ellipse at 55% 45%, var(--app-bg-strong), var(--app-bg) 76%);
 }
 
 .auth-topbar {
   display: flex;
   min-height: 42px;
   align-items: center;
-  justify-content: space-between;
-  order: 0;
+  justify-content: flex-end;
 }
 
-.auth-access-label {
-  color: var(--app-muted);
+.auth-mobile-wordmark {
+  display: none;
 }
 
 .theme-toggle.ant-btn {
@@ -218,20 +222,29 @@
 }
 
 .theme-toggle.ant-btn:hover {
-  border-color: var(--app-text);
-  background: var(--app-text);
-  color: var(--app-bg);
-  transform: rotate(8deg);
+  border-color: var(--app-primary);
+  background: var(--app-bg-strong);
+  color: var(--app-primary-strong);
 }
 
 .auth-card-zone {
   display: grid;
-  width: min(100%, 430px);
+  width: min(100%, 460px);
   max-width: 100%;
-  margin: auto;
+  margin: 24px auto auto;
   align-content: center;
-  gap: 32px;
-  order: 1;
+  gap: 24px;
+  padding: clamp(24px, 3vw, 36px);
+  border: 1px solid var(--app-border);
+  border-radius: 20px;
+  background: var(--app-panel-solid);
+  box-shadow: var(--app-soft-shadow);
+}
+
+@media (min-width: 821px) and (min-height: 760px) {
+  .auth-card-zone {
+    margin-block: auto;
+  }
 }
 
 .auth-form-heading {
@@ -243,15 +256,17 @@
   margin: 0;
   color: var(--app-text);
   font-family: var(--font-display);
-  font-size: clamp(30px, 3vw, 42px);
+  font-size: clamp(30px, 3vw, 38px);
   font-weight: 700;
   letter-spacing: -0.055em;
-  line-height: 1.08;
+  line-height: 1.16;
+  text-wrap: balance;
 }
 
 .form-support.ant-typography {
   color: var(--app-muted);
   font-size: 14px;
+  line-height: 1.55;
 }
 
 .auth-card {
@@ -264,7 +279,7 @@
 }
 
 .auth-card .ant-form-item {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .auth-card .ant-form-item-label {
@@ -274,9 +289,8 @@
 .auth-card .ant-form-item-label > label {
   height: auto;
   color: var(--app-text);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-size: 14px;
+  font-weight: 650;
 }
 
 .auth-card .ant-input,
@@ -285,10 +299,9 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: 52px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--app-bg-strong) 76%, transparent);
+  min-height: var(--auth-control-height);
+  border-radius: 12px;
+  background: var(--app-bg-strong);
   color: var(--app-text);
   box-shadow: none;
 }
@@ -302,33 +315,48 @@
   background: transparent;
 }
 
-.auth-card .ant-input:hover,
-.auth-card .ant-input:focus,
-.auth-card .ant-input-affix-wrapper:hover,
-.auth-card .ant-input-affix-wrapper-focused {
-  border-color: color-mix(in srgb, var(--app-primary) 65%, var(--app-border));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary) 32%, transparent);
+.auth-card .ant-input:where(:not(.ant-input-status-error, :disabled)),
+.auth-card .ant-input-affix-wrapper:where(:not(.ant-input-affix-wrapper-status-error, .ant-input-affix-wrapper-disabled)) {
+  border-color: var(--app-border);
+}
+
+.auth-card .ant-input:not(.ant-input-status-error, :disabled):is(:hover, :focus),
+.auth-card .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-status-error, .ant-input-affix-wrapper-disabled):is(:hover, .ant-input-affix-wrapper-focused) {
+  border-color: var(--app-primary);
+}
+
+.auth-card .ant-input::placeholder {
+  color: var(--app-muted);
+}
+
+.auth-card .ant-input:disabled,
+.auth-card .ant-input-affix-wrapper-disabled {
+  background: var(--app-bg);
+}
+
+.auth-card .ant-select {
+  width: 100%;
+  min-height: var(--auth-control-height);
 }
 
 .auth-card .ant-btn {
   max-width: 100%;
-  min-height: 52px;
-  border-radius: 10px;
-  font-weight: 800;
+  min-height: var(--auth-control-height);
+  border-radius: 12px;
+  font-weight: 700;
 }
 
-.auth-card .ant-btn-primary {
+.auth-card .ant-btn-primary:not(:disabled, .ant-btn-disabled) {
   border-color: var(--app-primary);
   background: var(--app-primary);
   box-shadow: none;
   color: var(--app-primary-contrast);
 }
 
-.auth-card .ant-btn-primary:hover {
+.auth-card .ant-btn-primary:not(:disabled, .ant-btn-disabled):hover {
   border-color: var(--app-primary-strong) !important;
   background: var(--app-primary-strong) !important;
   color: var(--app-primary-contrast) !important;
-  transform: translateY(-2px);
 }
 
 .secondary-action.ant-btn,
@@ -341,33 +369,37 @@
 .auth-secondary-link {
   display: flex;
   width: 100%;
-  min-height: 52px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 9px;
+  padding: 8px 10px;
   border: 1px solid var(--app-border);
   border-radius: 10px;
-  background: transparent;
+  background: var(--app-bg-strong);
   color: var(--app-text);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 650;
+  text-align: center;
   transition:
     background 0.2s ease,
     border-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s ease;
+    color 0.2s ease;
 }
 
 .auth-secondary-link:hover {
-  border-color: var(--app-text);
-  background: var(--app-text);
-  color: var(--app-bg);
-  transform: translateY(-1px);
+  border-color: var(--app-primary);
+  background: color-mix(in srgb, var(--app-primary) 7%, var(--app-bg-strong));
+  color: var(--app-primary-strong);
 }
 
-.auth-secondary-link:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--app-primary) 22%, transparent);
-  outline-offset: 3px;
+.auth-alternate-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
 }
 
 .secondary-action.ant-btn:hover,
@@ -387,7 +419,7 @@
 
 .auth-form-separator {
   display: flex;
-  margin: 28px 0 14px;
+  margin: 20px 0 12px;
   align-items: center;
   gap: 12px;
   color: var(--app-muted);
@@ -410,22 +442,12 @@
   background: color-mix(in srgb, var(--app-primary) 8%, transparent);
 }
 
-.auth-legal {
-  margin: 0;
-  color: var(--app-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  order: 2;
-  text-transform: uppercase;
-}
-
 .chat-preview {
-  width: min(100%, 640px);
+  width: min(100%, 520px);
   border: 1px solid rgba(248, 237, 243, 0.16);
   border-radius: 18px;
   background: #f5edf2;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
   color: #251821;
   overflow: hidden;
   transform: translateZ(0);
@@ -479,9 +501,9 @@
   font-size: 14px;
 }
 
-.chat-preview-header span {
-  color: #7d6e78;
-  font-size: 11px;
+.chat-preview-identity > div:last-child span {
+  color: #685866;
+  font-size: 12px;
 }
 
 .online-dot {
@@ -509,26 +531,26 @@
 }
 
 .chat-message.is-right {
-  border-color: #c9366f;
+  border-color: #dfb4c9;
   border-radius: 12px 12px 3px;
-  background: #c9366f;
-  color: #fff7fb;
+  background: #f3dce7;
+  color: #251821;
 }
 
 .chat-author,
 .chat-message time {
-  color: #89857d;
-  font-size: 9px;
+  color: #685866;
+  font-size: 11px;
 }
 
 .chat-message.is-right .chat-author,
 .chat-message.is-right time {
-  color: rgba(255, 247, 251, 0.72);
+  color: #685866;
 }
 
 .chat-message p {
   margin: 3px 0 5px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .chat-preview-composer {
@@ -541,8 +563,8 @@
   border: 1px solid rgba(52, 30, 45, 0.12);
   border-radius: 12px;
   background: #fffafd;
-  color: #998792;
-  font-size: 11px;
+  color: #685866;
+  font-size: 12px;
 }
 
 .chat-preview-composer i {

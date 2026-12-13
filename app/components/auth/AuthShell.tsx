@@ -1,3 +1,4 @@
+/** 登录、注册与外部接入页面共用的认证布局。 */
 import {
   MoonOutlined,
   SunOutlined
@@ -29,6 +30,15 @@ interface IAuthShellProps {
   title: string;
 }
 
+/**
+ * 渲染品牌预览、主题切换和当前认证表单，并同步移动端可见视口。
+ * @param props 当前认证页面的属性。
+ * @param props.children 当前页面的表单及辅助操作。
+ * @param props.description 页面标题下的说明，省略时使用账号登录的说明。
+ * @param props.eyebrow 桌面品牌区展示的认证类型标签。
+ * @param props.title 当前认证页面的标题。
+ * @returns 认证页面布局。
+ */
 export function AuthShell({
   children,
   description = "进入你的流言现场，听听大家正在说什么。",
@@ -117,8 +127,6 @@ export function AuthShell({
             <span className="brand-mark">F</span>
             <span>Flow Talk</span>
           </div>
-
-          <span className="auth-version">WEB / 01</span>
         </header>
 
         <div className="brand-panel">
@@ -127,11 +135,9 @@ export function AuthShell({
               {eyebrow}
             </Typography.Text>
 
-            <Typography.Title
-              className="brand-title"
-              level={1}>
+            <Typography.Text className="brand-title">
               Flow Talk
-            </Typography.Title>
+            </Typography.Text>
 
             <Typography.Paragraph className="brand-copy">
               让每句流言，沿人群自然流动。
@@ -152,7 +158,15 @@ export function AuthShell({
         className="auth-access-panel"
         aria-label="Flow Talk 账号认证">
         <div className="auth-topbar">
-          <span className="auth-access-label">RUMOR ACCESS</span>
+          <div className="auth-wordmark auth-mobile-wordmark">
+            <span
+              aria-hidden="true"
+              className="brand-mark">
+              F
+            </span>
+
+            <span>Flow Talk</span>
+          </div>
 
           <Button
             aria-label={isDark ? "切换到白天模式" : "切换到黑夜模式"}
@@ -166,7 +180,7 @@ export function AuthShell({
           <div className="auth-form-heading">
             <Typography.Title
               className="form-title"
-              level={2}>
+              level={1}>
               {title}
             </Typography.Title>
 
@@ -177,8 +191,6 @@ export function AuthShell({
 
           {children}
         </div>
-
-        <p className="auth-legal">Flow Talk · Whispers in motion</p>
       </section>
     </main>
   );

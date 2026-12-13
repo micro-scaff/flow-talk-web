@@ -1,54 +1,54 @@
-/* Messaging workspace */
+/* 聊天工作台、会话栏与消息编辑区的主题样式。 */
 
 .flow-workbench {
-  --flow-bg: #ded4db;
-  --flow-surface: #f6eff3;
-  --flow-surface-elevated: #fffafd;
-  --flow-surface-soft: #eadfe6;
-  --flow-surface-hover: #eee4ea;
-  --flow-bubble-mine: #c9366f;
-  --flow-bubble-peer: #fffafd;
-  --flow-text: #251821;
-  --flow-muted: #887782;
-  --flow-subtle: #66545f;
+  --flow-bg: #f2ebf0;
+  --flow-surface: #f7f2f6;
+  --flow-surface-elevated: var(--app-panel-solid);
+  --flow-surface-soft: #efe6ed;
+  --flow-surface-hover: #f2e9f0;
+  --flow-bubble-mine: #f3dce7;
+  --flow-bubble-peer: var(--flow-surface-elevated);
+  --flow-text: var(--app-text);
+  --flow-muted: var(--app-muted);
+  --flow-subtle: var(--app-muted);
   --flow-border: rgba(52, 30, 45, 0.15);
   --flow-border-soft: rgba(52, 30, 45, 0.09);
-  --flow-primary: #c9366f;
-  --flow-primary-hover: #a92559;
-  --flow-primary-contrast: #fff7fb;
-  --flow-primary-soft: rgba(201, 54, 111, 0.12);
-  --flow-primary-border: rgba(201, 54, 111, 0.3);
-  --flow-accent: #c9366f;
-  --flow-accent-soft: rgba(201, 54, 111, 0.12);
-  --flow-focus: rgba(201, 54, 111, 0.13);
+  --flow-primary: var(--app-primary);
+  --flow-primary-hover: var(--app-primary-strong);
+  --flow-primary-contrast: var(--app-primary-contrast);
+  --flow-primary-soft: color-mix(in srgb, var(--flow-primary) 10%, transparent);
+  --flow-primary-border: color-mix(in srgb, var(--flow-primary) 28%, transparent);
+  --flow-accent: var(--flow-primary);
+  --flow-accent-ink: var(--app-primary-strong);
+  --flow-accent-soft: var(--flow-primary-soft);
+  --flow-focus: color-mix(in srgb, var(--app-focus-ring) 16%, transparent);
+  --flow-danger: #ac3428;
   --flow-floating: rgba(255, 250, 253, 0.9);
   --flow-shadow: rgba(45, 24, 38, 0.13);
-  min-height: 560px;
+  min-height: 0;
   background: var(--flow-bg) !important;
   font-family: var(--font-body);
 }
 
 :root[data-theme="dark"] .flow-workbench {
   --flow-bg: #100b11;
-  --flow-surface: #191119;
-  --flow-surface-elevated: #211720;
+  --flow-surface: #181118;
+  --flow-surface-elevated: #221821;
   --flow-surface-soft: #2b1e29;
   --flow-surface-hover: #31222f;
-  --flow-bubble-mine: #f0528a;
+  --flow-bubble-mine: #48263a;
   --flow-bubble-peer: #281b27;
-  --flow-text: #f8edf3;
-  --flow-muted: #aa98a4;
+  --flow-text: var(--app-text);
+  --flow-muted: var(--app-muted);
   --flow-subtle: #d2c0ca;
   --flow-border: rgba(248, 237, 243, 0.16);
   --flow-border-soft: rgba(248, 237, 243, 0.09);
-  --flow-primary: #f0528a;
-  --flow-primary-hover: #ff78a8;
-  --flow-primary-contrast: #21131e;
-  --flow-primary-soft: rgba(240, 82, 138, 0.14);
-  --flow-primary-border: rgba(240, 82, 138, 0.32);
-  --flow-accent: #f0528a;
-  --flow-accent-soft: rgba(240, 82, 138, 0.13);
-  --flow-focus: rgba(240, 82, 138, 0.15);
+  --flow-primary-soft: color-mix(in srgb, var(--flow-primary) 14%, transparent);
+  --flow-primary-border: color-mix(in srgb, var(--flow-primary) 32%, transparent);
+  --flow-accent: var(--flow-primary);
+  --flow-accent-soft: var(--flow-primary-soft);
+  --flow-focus: color-mix(in srgb, var(--app-focus-ring) 16%, transparent);
+  --flow-danger: #ff9a8d;
   --flow-floating: rgba(33, 23, 32, 0.92);
   --flow-shadow: rgba(0, 0, 0, 0.35);
 }
@@ -60,24 +60,24 @@
 .flow-sidebar.ant-layout-sider,
 .flow-sidebar .ant-layout-sider-children,
 .flow-sidebar-shell {
-  background: var(--flow-surface);
+  background: var(--flow-surface-elevated);
 }
 
 .flow-sidebar.ant-layout-sider {
-  width: 360px !important;
-  min-width: 360px !important;
-  max-width: 360px !important;
-  flex: 0 0 360px !important;
-  border-right: 1px solid var(--flow-border-soft) !important;
+  width: 320px !important;
+  min-width: 320px !important;
+  max-width: 320px !important;
+  flex: 0 0 320px !important;
+  border-right: 1px solid var(--flow-border) !important;
   box-shadow: none;
   animation: sidebar-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .flow-sidebar-header {
-  gap: 14px;
-  padding: 18px 18px 16px;
-  border-bottom: 0;
-  background: var(--flow-surface);
+  gap: 10px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--flow-border-soft);
+  background: var(--flow-surface-elevated);
 }
 
 .flow-brand-row {
@@ -166,13 +166,28 @@
 }
 
 .flow-user-card {
-  min-height: 66px;
+  min-height: 60px;
   grid-template-columns: 42px minmax(0, 1fr) auto;
   padding: 10px 12px;
   border: 1px solid var(--flow-border-soft);
   border-radius: 12px;
-  background: transparent;
+  background: var(--flow-surface);
   box-shadow: none;
+}
+
+.flow-user-card > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.flow-user-card > div > .ant-typography {
+  display: block;
+  width: 100%;
+}
+
+.flow-user-card > div > .flow-muted-text {
+  font-size: 12px;
 }
 
 .flow-account-logout.ant-btn {
@@ -202,16 +217,20 @@
 }
 
 .flow-sidebar-status {
-  min-height: auto;
-  padding: 0 2px;
+  height: auto;
+  min-height: 0;
+  padding: 0;
   border: 0;
   background: transparent;
 }
 
 .flow-online-summary {
+  height: auto;
+  min-height: 24px;
+  padding-inline: 2px;
   color: var(--flow-muted);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .flow-status-dot,
@@ -224,7 +243,7 @@
   min-height: 44px;
   border: 1px solid var(--flow-border-soft);
   border-radius: 10px;
-  background: var(--flow-surface-elevated);
+  background: var(--flow-surface);
   box-shadow: none;
 }
 
@@ -239,8 +258,9 @@
   align-items: end;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 20px 10px;
+  padding: 12px 16px 8px;
   border: 0;
+  background: transparent;
 }
 
 .flow-sidebar-list-scroll {
@@ -297,8 +317,8 @@
   border: 0;
   border-radius: 6px;
   background: var(--flow-primary-soft);
-  color: var(--flow-primary);
-  font-size: 10px;
+  color: var(--flow-accent-ink);
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -340,7 +360,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 2px 20px 0;
+  padding: 2px 16px 0;
 }
 
 .flow-group-chat-list {
@@ -352,7 +372,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: 62px;
+  min-height: 60px;
   margin: 0;
   padding: 8px 10px;
   border: 0;
@@ -362,9 +382,9 @@
 
 .flow-contact-row::before {
   position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: -10px;
+  top: 12px;
+  bottom: 12px;
+  inset-inline-start: 0;
   width: 3px;
   border-radius: 0 4px 4px 0;
   background: transparent;
@@ -377,11 +397,23 @@
 }
 
 .flow-contact-row.is-active {
+  border: 0;
   background: var(--flow-primary-soft);
+  box-shadow: none;
 }
 
 .flow-contact-row.is-active::before {
   background: var(--flow-primary);
+}
+
+.flow-workbench .flow-contact-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.flow-contact-row .ant-badge-count {
+  background: var(--flow-primary);
+  color: var(--flow-primary-contrast);
+  font-weight: 700;
 }
 
 .flow-contact-row:disabled {
@@ -434,6 +466,12 @@
 
 .flow-contact-heading > .ant-typography {
   flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.flow-contact-copy > .ant-typography {
+  font-size: 12px;
 }
 
 .flow-contact-presence {
@@ -448,8 +486,8 @@
   border-radius: 999px;
   background: var(--flow-surface-soft);
   color: var(--flow-muted);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 650;
   line-height: 1;
   white-space: nowrap;
 }
@@ -465,7 +503,7 @@
 
 .flow-contact-presence.is-online {
   background: var(--flow-primary-soft);
-  color: var(--flow-primary);
+  color: var(--flow-accent-ink);
 }
 
 .flow-contact-presence.is-online i {
@@ -576,7 +614,7 @@
 }
 
 .flow-topbar {
-  min-height: 82px;
+  min-height: 72px;
   padding: 0 24px;
   border-bottom: 1px solid var(--flow-border-soft);
   background: var(--flow-surface-elevated);
@@ -585,16 +623,35 @@
 }
 
 .flow-topbar.is-welcome {
-  min-height: 82px;
+  position: relative;
+  inset: auto;
+  min-height: 72px;
+  flex-shrink: 0;
   padding: 0 24px;
-  border-bottom-color: var(--flow-border-soft);
+  border-bottom: 1px solid var(--flow-border-soft);
   background: var(--flow-surface-elevated);
   box-shadow: none;
+  pointer-events: auto;
 }
 
 .flow-topbar.is-welcome .flow-topbar-title,
 .flow-topbar.is-welcome .flow-topbar-actions {
   display: flex;
+}
+
+.flow-topbar.is-welcome .flow-topbar-actions {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.flow-topbar-title h2.ant-typography {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .flow-workspace-heading {
@@ -616,21 +673,22 @@
 .flow-active-avatar.ant-avatar {
   background: var(--flow-primary-soft) !important;
   color: var(--flow-primary) !important;
+  box-shadow: none;
 }
 
 .flow-active-status {
   color: var(--flow-muted);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .flow-conversation-tag.ant-tag {
   margin: 0;
   border: 0;
   background: var(--flow-primary-soft);
-  color: var(--flow-primary);
-  font-size: 10px;
-  font-weight: 800;
+  color: var(--flow-accent-ink);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .flow-topbar-action.ant-btn {
@@ -640,7 +698,7 @@
   border-radius: 9px;
   background: var(--flow-text);
   color: var(--flow-surface-elevated);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .flow-topbar-action.ant-btn:hover {
@@ -681,7 +739,7 @@
 
 .flow-workbench-main.has-detail-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 25vw, 360px);
 }
 
 .flow-conversation-detail {
@@ -1009,7 +1067,7 @@
   --flow-surface-soft: #eadfe6;
   --flow-surface-hover: #eee4ea;
   --flow-text: #251821;
-  --flow-muted: #887782;
+  --flow-muted: var(--app-muted);
   --flow-subtle: #66545f;
   --flow-border: rgba(52, 30, 45, 0.15);
   --flow-border-soft: rgba(52, 30, 45, 0.09);
@@ -1029,7 +1087,6 @@
   --flow-surface-soft: #2b1e29;
   --flow-surface-hover: #31222f;
   --flow-text: #f8edf3;
-  --flow-muted: #aa98a4;
   --flow-subtle: #d2c0ca;
   --flow-border: rgba(248, 237, 243, 0.16);
   --flow-border-soft: rgba(248, 237, 243, 0.09);
@@ -1040,28 +1097,37 @@
 }
 
 .flow-chat-scroll {
-  padding: 32px clamp(18px, 3vw, 48px);
+  padding: 24px clamp(16px, 3vw, 40px);
   background: var(--flow-surface);
+  scroll-padding-block: 16px;
   scrollbar-color: var(--flow-border) transparent;
 }
 
 .flow-chat-scroll.is-welcome {
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0;
   background: var(--flow-surface);
+}
+
+.flow-chat-scroll.is-welcome .flow-default-screen {
+  position: relative;
+  inset: auto;
 }
 
 .flow-default-screen {
   position: relative;
   display: grid;
   width: 100%;
-  height: 100%;
-  min-height: 420px;
-  padding: clamp(30px, 6vw, 92px);
-  grid-template-columns: minmax(300px, 0.9fr) minmax(280px, 0.7fr);
+  height: auto;
+  min-height: 100%;
+  padding: clamp(28px, 5vw, 80px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  align-content: center;
   align-items: center;
-  gap: clamp(34px, 8vw, 120px);
+  gap: clamp(24px, 4vw, 64px);
   overflow: hidden;
-  background: var(--flow-surface);
+  background: radial-gradient(ellipse at 25% 46%, var(--flow-primary-soft), transparent 55%), var(--flow-surface);
 }
 
 .flow-default-screen::before {
@@ -1091,7 +1157,7 @@
   top: 50%;
   left: 50%;
   display: grid;
-  width: clamp(104px, 13vw, 158px);
+  width: clamp(92px, 12vw, 148px);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--flow-text);
@@ -1167,17 +1233,20 @@
 }
 
 .flow-default-eyebrow {
-  color: var(--flow-primary) !important;
+  color: var(--flow-accent-ink) !important;
 }
 
 .flow-default-title.ant-typography {
   margin: 0;
   color: var(--flow-text);
   font-family: var(--font-display);
-  font-size: clamp(36px, 5vw, 68px);
+  background: none;
+  font-size: clamp(32px, 4.5vw, 56px);
   font-weight: 700;
   letter-spacing: -0.065em;
-  line-height: 0.98;
+  line-height: 1.13;
+  animation: none;
+  text-wrap: balance;
 }
 
 .flow-default-support.ant-typography {
@@ -1317,7 +1386,8 @@
 }
 
 .flow-message-group {
-  max-width: min(78%, 640px);
+  min-width: 0;
+  max-width: min(82%, 640px);
 }
 
 .flow-message-group.is-mine .flow-message-meta {
@@ -1327,6 +1397,8 @@
 
 .flow-message-bubble-line {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 6px;
 }
@@ -1340,19 +1412,27 @@
 }
 
 .flow-message-bubble {
-  padding: 10px 14px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 13px;
   border: 1px solid var(--flow-border-soft);
   border-radius: 14px 14px 14px 4px;
   background: var(--flow-bubble-peer);
   box-shadow: none;
   color: var(--flow-text);
+  overflow-wrap: anywhere;
+}
+
+.flow-message-bubble .whitespace-pre-wrap {
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 .flow-message-bubble.is-mine {
-  border-color: var(--flow-primary);
+  border-color: var(--flow-primary-border);
   border-radius: 14px 14px 4px;
   background: var(--flow-bubble-mine);
-  color: var(--flow-primary-contrast);
+  color: var(--flow-text);
 }
 
 .flow-message-bubble.is-recallable {
@@ -1364,8 +1444,8 @@
 }
 
 .flow-message-bubble.is-recallable:focus-visible {
-  outline: 3px solid var(--flow-focus);
-  outline-offset: 3px;
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 2px;
 }
 
 @media (max-width: 768px) {
@@ -1431,17 +1511,17 @@
 }
 
 .flow-message-meta.is-failed {
-  color: #d1432f !important;
+  color: var(--flow-danger) !important;
   font-weight: 800;
 }
 
 .flow-message-bubble.is-failed {
-  border-color: color-mix(in srgb, #d1432f 55%, transparent);
+  border-color: color-mix(in srgb, var(--flow-danger) 55%, transparent);
 }
 
 .flow-message-image {
   display: block;
-  max-width: min(460px, 52vw);
+  max-width: min(460px, 100%);
   max-height: 420px;
   border-radius: 10px;
   object-fit: cover;
@@ -1450,12 +1530,14 @@
 .flow-message-video-card {
   display: grid;
   gap: 8px;
-  max-width: min(500px, 54vw);
+  width: min(460px, 100%);
+  min-width: 0;
 }
 
 .flow-message-video {
   display: block;
   width: 100%;
+  min-width: 0;
   max-height: 360px;
   border-radius: 10px;
   background: #111;
@@ -1465,8 +1547,8 @@
   color: inherit;
   font-size: 12px;
   font-weight: 800;
-  opacity: 0.88;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .flow-message-resource-link:hover {
@@ -1477,7 +1559,8 @@
 
 .flow-message-file {
   display: flex;
-  min-width: min(260px, 56vw);
+  width: min(260px, 100%);
+  min-width: 0;
   align-items: center;
   gap: 10px;
   color: inherit;
@@ -1516,7 +1599,7 @@
 .flow-message-file-meta {
   font-size: 11px;
   font-weight: 700;
-  opacity: 0.7;
+  color: var(--flow-muted);
 }
 
 .flow-search-result-item {
@@ -1556,9 +1639,11 @@
 }
 
 .flow-composer {
-  padding: 14px clamp(18px, 3vw, 48px) 18px;
-  border-top: 1px solid var(--flow-border-soft);
+  min-height: 72px;
+  padding: 12px clamp(16px, 3vw, 40px);
+  border-top: 1px solid var(--flow-border);
   background: var(--flow-surface-elevated);
+  box-shadow: none;
 }
 
 .flow-composer-inner {
@@ -1568,9 +1653,9 @@
 }
 
 .flow-message-input.ant-input {
-  min-height: 52px !important;
-  padding: 13px 14px;
-  border: 1px solid var(--flow-border-soft);
+  min-height: 48px !important;
+  padding: 11px 14px;
+  border: 1px solid var(--flow-border);
   border-radius: 12px;
   background: var(--flow-surface);
   box-shadow: none;
@@ -1583,24 +1668,23 @@
 }
 
 .flow-resource-button.ant-btn {
-  width: 52px;
-  height: 52px;
-  border: 1px solid var(--flow-border-soft);
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--flow-border);
   border-radius: 12px;
   background: var(--flow-surface);
   color: var(--flow-muted);
 }
 
-.flow-resource-button.ant-btn:hover {
+.flow-resource-button.ant-btn:not(:disabled, .ant-btn-disabled):hover {
   border-color: var(--flow-primary-border) !important;
   background: var(--flow-primary-soft) !important;
-  color: var(--flow-primary) !important;
-  transform: translateY(-2px);
+  color: var(--flow-accent-ink) !important;
 }
 
 .flow-send-button.ant-btn {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border: 0;
   border-radius: 12px;
   background: var(--flow-primary);
@@ -1608,10 +1692,9 @@
   color: var(--flow-primary-contrast);
 }
 
-.flow-send-button.ant-btn:hover {
+.flow-send-button.ant-btn:not(:disabled, .ant-btn-disabled):hover {
   background: var(--flow-primary-hover) !important;
   color: var(--flow-primary-contrast) !important;
-  transform: translateY(-2px);
 }
 
 .flow-search-results {
