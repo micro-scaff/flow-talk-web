@@ -1,6 +1,6 @@
 # Web 测试
 
-在 `flow-talk-web` 仓库根运行以下命令。使用 Node.js 22.23.0 或更高的 22.x 版本，或 Node.js 24.15.0 或更高的 24.x 版本。
+在 `flow-talk-web` 仓库根运行以下命令。按 `package.json` 的 `engines.node` 和项目工具链声明选择 Node.js 版本，运行 `node --version` 确认当前版本符合要求。
 
 ```bash
 npm ci
@@ -18,7 +18,7 @@ npm run build
 - 纯逻辑使用 Vitest 的 Node 环境。测试正文包含 JSX 时用 `.spec.tsx`，需要 DOM 时在该组件测试文件声明 `// @vitest-environment jsdom`，用 React Testing Library 从可见角色和名称定位真实组件。
 - 新增或修改行为时添加对应的可执行断言。修改消息历史合并、回执或输入区时，更新同路径的测试。
 
-当前用例覆盖历史页和实时消息合并、旧消息回执筛选、输入区键盘与发送按钮交互。`npm test` 可以从 Web 仓单独运行。
+当前用例覆盖历史页和实时消息合并、旧消息回执筛选、输入区交互、消息发送确认与去重、撤回和失败状态、会话未读同步，以及登录会话存储、头像地址兼容和退出清理。`npm test` 可以从 Web 仓单独运行。
 
 ## 覆盖率
 
