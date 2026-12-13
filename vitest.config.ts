@@ -7,8 +7,6 @@ export default defineConfig({
     tsconfigPaths: true
   },
   ssr: {
-
-    // 与应用 SSR 一样，由 Vite 处理 MT 包的目录重导出。
     noExternal: [
       "@mt-kit/request-axios",
       "@mt-kit/utils"
